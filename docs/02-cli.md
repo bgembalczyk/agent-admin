@@ -1,6 +1,6 @@
 # Kontrakt CLI
 
-Wszystkie przykłady opisują planowany interfejs. Polecenie: `skills-admin`.
+Interfejs wersji 0.1. Polecenie: `skills-admin`.
 Nazwy poleceń i komunikaty programu są po angielsku; dokumentacja po polsku.
 
 ## Wspólne reguły

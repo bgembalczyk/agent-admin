@@ -1,5 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "skills-admin"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = []
+description = "Manage and deploy AI agent skills from your terminal"
+readme = "README.md"
+dependencies = ["PyYAML>=6,<7"]
+classifiers = ["Operating System :: MacOS", "Operating System :: POSIX :: Linux"]
+
+[project.scripts]
+skills-admin = "skills_admin.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,9 +1,98 @@
 # skills-admin
 
-Specyfikacja samodzielnego CLI w Pythonie do zarządzania skillami agentów AI.
-Nazwa pakietu i polecenia: `skills-admin`. Wymagany Python: 3.12+,
-zgodnie z istniejącym `pyproject.toml`.
-Platformy MVP: macOS i Linux.
+CLI w Pythonie do zarządzania skillami agentów AI na macOS i Linux.
+Jedna biblioteka, lokalne źródła i Git, wdrożenia globalne i projektowe,
+kopie i symlinki, kontrola zmian, aktualizacje oraz odzyskiwanie po awarii.
+Wymagany Python 3.12+. Git jest potrzebny wyłącznie dla źródeł Git.
+
+## Instalacja z repozytorium
+
+```bash
+uv tool install .
+skills-admin --help
+```
+
+Alternatywnie: `pipx install .`. Pakiet nie został jeszcze opublikowany w PyPI.
+Do pracy nad kodem:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/skills-admin --help
+```
+
+## Pierwsze użycie
+
+```bash
+skills-admin init
+skills-admin agents list
+skills-admin skills install ./my-skill
+skills-admin skills show my-skill --content
+skills-admin skills deploy my-skill --agent codex --global --dry-run
+skills-admin skills deploy my-skill --agent codex --global
+skills-admin skills status --agent codex --global
+```
+
+`./my-skill/SKILL.md` musi zawierać frontmatter YAML, np.:
+
+```markdown
+---
+name: my-skill
+description: Review changes before committing code.
+---
+Read the diff and report concrete issues.
+```
+
+Instalacja dodaje skill tylko do biblioteki. `deploy` domyślnie tworzy kopię.
+Opcja `--mode symlink` udostępnia bieżącą bibliotekę, więc jej edycje
+i aktualizacje są od razu widoczne przez link.
+
+```bash
+skills-admin skills install https://github.com/example/agent-skills.git --path skills/code-review --ref main
+skills-admin skills deploy code-review --agent claude-code --project /work/app
+skills-admin skills check code-review
+skills-admin skills diff code-review --upstream
+skills-admin skills update code-review
+skills-admin --json skills status --agent claude-code --project /work/app
+```
+
+URL Git w przykładzie jest przykładowy. Obsługiwane są HTTPS i `ssh://`,
+z końcówką `.git`. Do innej ścieżki agenta użyj `agents add`.
+Opcje globalne (`--home`, `--json`, `--offline`) podawaj przed podkomendą.
+
+## Dane i ochrona plików
+
+Dane trafiają do `~/.skills-admin`; można użyć `SKILLS_ADMIN_HOME`
+albo `skills-admin --home /inna/sciezka ...`. Katalogi agentów powstają
+dopiero przy wdrożeniu. Obce katalogi nie są przejmowane ani nadpisywane.
+Ręczne zmiany blokują aktualizację lub wdrożenie do czasu jawnego zastąpienia
+z backupem. Wszystkie komendy mutujące mają `--dry-run`.
+
+```bash
+skills-admin doctor
+skills-admin doctor --recover --dry-run
+skills-admin doctor --recover --yes
+```
+
+Odzyskiwanie wycofuje przerwaną operację. Odmawia nadpisania zmienionej
+po awarii zawartości celu. Backupy pozostają w katalogu danych, a ich ścieżki
+są podawane w wyniku operacji. Nie są automatycznie czyszczone.
+Jeden katalog agenta powinien być zarządzany przez jedną bibliotekę.
+Nie wspieramy współdzielenia katalogu danych przez NFS ani równoczesnej
+edycji tych samych plików przez inny proces podczas zapisu.
+
+## Testy
+
+Po instalacji pakietu:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Testy korzystają z katalogów tymczasowych i lokalnego Git, bez sieci
+i bez zmian w prawdziwych katalogach agentów. Obejmują też zabicie procesu
+w trzech punktach transakcji. Workflow CI uruchamia je na macOS i Linux,
+na Pythonie 3.12 i 3.14.
 
 ## Dokumenty
 
@@ -14,8 +103,9 @@ Platformy MVP: macOS i Linux.
 | [Architektura i dane](docs/03-architektura.md) | Biblioteka, źródła, wdrożenia i bezpieczeństwo zapisu |
 | [Plan i odbiór](docs/04-plan-i-odbior.md) | Etapy implementacji oraz sprawdzalne scenariusze |
 
-Dokumenty opisują planowany produkt, a nie działającą implementację.
-Przykłady poleceń są kontraktem do wdrożenia. Stan specyfikacji: 2026-11-01.
+Dokumenty określają kontrakt wersji 0.1 i dalszy rozwój. Presety, tagi,
+archiwa, marketplace i synchronizacja między komputerami pozostają poza MVP.
+Stan dokumentacji: 2026-11-01.
 
 ## Założenia
 
@@ -24,7 +114,6 @@ Claude Code oraz własne ścieżki agentów. Instalacja do biblioteki
 i udostępnienie agentowi to oddzielne operacje. Domyślną metodą
 udostępnienia jest kopia; symlink wymaga jawnego wyboru.
 
-Zakres i decyzje techniczne są propozycją dla tego repozytorium.
 Nie zakładamy kompatybilności z bazą ani konfiguracją Skills Managera.
 
 ## Inspiracja i źródła
