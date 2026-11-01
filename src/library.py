@@ -1,12 +1,12 @@
 """Library operations; importing never deploys to an agent."""
 
 from copy import deepcopy
-from pathlib import Path
 
+from .agents import agent_config, defaults, evidence
 from .errors import require
 from .sources import read_source, source_spec
 from .storage import now
-from .validation import disjoint, relative_path, valid_name, validate
+from .validation import disjoint, valid_name, validate
 
 
 def result(actions=(), dry_run=False, **data):
@@ -26,30 +26,13 @@ def action(kind, path, reason):
     return {"type": kind, "path": str(path), "reason": reason}
 
 
-def agent_config(global_path, project_path=None):
-    path = Path(global_path).expanduser().absolute()
-    project = (
-        relative_path(project_path).as_posix() if project_path is not None else None
-    )
-    return {
-        "global_path": str(path),
-        "global_resolved": str(path.resolve()),
-        "project_path": project,
-    }
-
-
 def initialize(store, dry_run=False):
     store.ready()
     if store.state is not None:
         return result(dry_run=dry_run, home=str(store.home))
     state = {
         "schema_version": 1,
-        "agents": {
-            "codex": agent_config(Path.home() / ".agents/skills", ".agents/skills"),
-            "claude-code": agent_config(
-                Path.home() / ".claude/skills", ".claude/skills"
-            ),
-        },
+        "agents": defaults(),
         "skills": {},
         "deployments": [],
     }
@@ -57,6 +40,29 @@ def initialize(store, dry_run=False):
     if not dry_run:
         store.commit(state)
     return result(actions, dry_run, home=str(store.home))
+
+
+def discover_agents(store, dry_run=False):
+    state = deepcopy(store.state)
+    actions, detected, added = [], [], []
+    for name, config in defaults().items():
+        if not evidence(name):
+            continue
+        detected.append(name)
+        if name not in state["agents"]:
+            disjoint(config["global_resolved"], store.home)
+            state["agents"][name] = config
+            actions.append(
+                action(
+                    "register-agent",
+                    config["global_path"],
+                    f"register detected agent {name}",
+                )
+            )
+            added.append(name)
+    if actions and not dry_run:
+        store.commit(state)
+    return result(actions, dry_run, detected=sorted(detected), added=sorted(added))
 
 
 def configure_agent(

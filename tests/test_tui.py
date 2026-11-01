@@ -116,7 +116,7 @@ class TUITest(unittest.TestCase):
         store = Store(self.base / "fresh")
         Browser(store).run(Screen(["n"]))
         self.assertFalse(store.home.exists())
-        with patch("skills_admin.library.Path.home", return_value=self.base):
+        with patch("skills_admin.agents.Path.home", return_value=self.base):
             Browser(store).run(Screen(["y", "q"], store))
         self.assertTrue(store.path.exists())
 
@@ -203,6 +203,22 @@ class TUITest(unittest.TestCase):
             self.assertFalse(
                 self.browser.modal(screen, "Plan", "Remove skill", confirm=True)
             )
+
+    def test_agent_discovery_can_be_reviewed_and_cancelled(self):
+        with (
+            patch("skills_admin.agents.Path.home", return_value=self.base),
+            patch(
+                "skills_admin.library.evidence",
+                side_effect=lambda name: [{"kind": "configuration", "path": "test"}]
+                if name in ("antigravity", "opencode")
+                else [],
+            ),
+        ):
+            self.browser.handle(Screen(["n"], self.store), "A")
+            self.assertEqual(self.browser.agents, ["test"])
+            self.browser.handle(Screen(["y"], self.store), "A")
+        self.assertEqual(self.browser.agents, ["antigravity", "opencode", "test"])
+        self.assertFalse((self.base / ".gemini/config/skills").exists())
 
     def test_actual_terminal_preview_and_deploy(self):
         master, slave = pty.openpty()

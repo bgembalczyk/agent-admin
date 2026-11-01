@@ -9,7 +9,7 @@ import shutil
 import sys
 
 from . import __version__
-from . import deployments, library
+from . import agents, deployments, library
 from .errors import Error, require
 from .storage import Store
 from .validation import validate
@@ -70,6 +70,11 @@ def parser():
     p = groups.add_parser("agents", help="Configure skill directory paths")
     commands = p.add_subparsers(dest="command", required=True)
     commands.add_parser("list", help="List configured paths and their existence")
+    p = commands.add_parser(
+        "discover",
+        help="Register detected built-in agents without changing existing paths",
+    )
+    mutation(p)
     for command in ("add", "set"):
         p = commands.add_parser(command, help=f"{command.capitalize()} agent paths")
         p.add_argument("name", metavar="ID")
@@ -206,6 +211,7 @@ def execute(store, args):
     if command in (
         "add",
         "set",
+        "discover",
         "install",
         "adopt",
         "remove",
@@ -216,10 +222,9 @@ def execute(store, args):
         store.ready()
     if args.group == "agents":
         if command == "list":
-            return [
-                {"id": name, **config, "exists": Path(config["global_path"]).is_dir()}
-                for name, config in sorted(store.state["agents"].items())
-            ]
+            return agents.configured(store.state["agents"])
+        if command == "discover":
+            return library.discover_agents(store, dry_run)
         return library.configure_agent(
             store, command, args.name, args.global_path, args.project_path, dry_run
         )
@@ -308,8 +313,15 @@ def render(data):
                     f"{item['name']}\t{item['state']}\t{item['mode'] or '-'}\t{item['target']}"
                 )
             elif "id" in item:
+                detection = (
+                    "custom"
+                    if not item["builtin"]
+                    else "detected"
+                    if item["detected"]
+                    else "not detected"
+                )
                 print(
-                    f"{item['id']}\t{item['global_path']}\t{'exists' if item['exists'] else 'not created'}"
+                    f"{item['id']}\t{item['global_path']}\t{'exists' if item['exists'] else 'not created'}\t{detection}"
                 )
             else:
                 print(f"{item['name']}\t{item['description']}")

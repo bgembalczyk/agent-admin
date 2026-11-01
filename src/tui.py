@@ -301,6 +301,8 @@ class Browser:
                 deployments.context(self.store, agent, self.project)
             self.agent = agent
             self.refresh()
+        elif key == "A":
+            self.apply(screen, ["agents", "discover"])
         elif key == "p":
             project = self.prompt(
                 screen, "Project directory (empty = global)", self.project or ""
@@ -324,7 +326,7 @@ class Browser:
             self.modal(
                 screen,
                 "Keyboard help",
-                "j/k or arrows: select a skill\nEnter: preview SKILL.md\n/: filter; clear with Ctrl-U\na: next configured agent\np: project path; empty for global\nm: copy/symlink deployment mode\ni: install local folder or Git URL\nb: adopt one local skill\nd: deploy selected skill\nx: undeploy selected skill\nu: update library from source\nc: check upstream updates\nf: diff library against upstream\nD: remove selected library skill\nr: refresh files and agent configuration\n!: diagnose library\nR: recover an interrupted operation\nq: quit\n\nChanges require review and y to confirm. Conflicts are never overwritten. Advanced replacement flags remain available in the CLI.",
+                "j/k or arrows: select a skill\nEnter: preview SKILL.md\n/: filter; clear with Ctrl-U\na: next configured agent\nA: detect and register missing agents\np: project path; empty for global\nm: copy/symlink deployment mode\ni: install local folder or Git URL\nb: adopt one local skill\nd: deploy selected skill\nx: undeploy selected skill\nu: update library from source\nc: check upstream updates\nf: diff library against upstream\nD: remove selected library skill\nr: refresh files and agent configuration\n!: diagnose library\nR: recover an interrupted operation\nq: quit\n\nChanges require review and y to confirm. Conflicts are never overwritten. Advanced replacement flags remain available in the CLI.",
             )
         elif key in ("i", "b"):
             source = self.prompt(

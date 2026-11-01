@@ -77,6 +77,15 @@ def status_one(store, key, root, name):
         "target": str(target),
         "mode": record["mode"] if record else None,
         "library_modified": None,
+        "managed_by": [
+            {
+                "agent": d["agent"],
+                "scope": d["scope"],
+                "project_root": d["project_root"],
+            }
+            for d in store.state["deployments"]
+            if d["target"] == str(target)
+        ],
     }
     library_hash = None
     if name in store.state["skills"]:
@@ -162,6 +171,7 @@ def deploy(
         "Target is not managed by skills-admin or was replaced",
         4,
         path=str(target),
+        managed_by=item["managed_by"],
     )
     collision = next(
         (

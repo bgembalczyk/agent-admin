@@ -54,6 +54,7 @@ wdrożenia tych możliwości w CLI.
 | F-11 | Podgląd zmian `--dry-run`, wynik JSON i stabilne kody zakończenia. |
 | F-12 | Blokada równoległych zapisów, odzyskanie przerwanej operacji i diagnostyka. |
 | F-13 | TUI w terminalu, obok nieinteraktywnych komend i JSON, korzystające z tych samych operacji. |
+| F-14 | Profile Codex, Claude Code, Antigravity, OpenCode, Gemini CLI, Cursor, Goose i GitHub Copilot oraz wykrywanie bez nadpisywania istniejącej konfiguracji. |
 
 ## Zasady użytkowe
 

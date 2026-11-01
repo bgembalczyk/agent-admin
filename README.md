@@ -20,6 +20,7 @@ TUI używa standardowego `curses`, bez dodatkowych zależności.
 Strzałki lub `j`/`k` wybierają skill, Enter otwiera `SKILL.md`.
 `/` filtruje listę, `a` zmienia agenta, `p` ustawia projekt (pusta ścieżka
 przywraca zakres globalny), `m` przełącza metodę copy/symlink.
+`A` wykrywa i proponuje dodanie brakujących agentów do istniejącej biblioteki.
 `i` instaluje skill, `d` wdraża, `x` usuwa wdrożenie, `u` aktualizuje,
 a `D` usuwa skill z biblioteki. Zmiany wymagają przeglądu planu
 i potwierdzenia klawiszem `y`. `?` pokazuje wszystkie skróty, `q` zamyka TUI.
@@ -88,6 +89,46 @@ URL Git w przykładzie jest przykładowy. Obsługiwane są HTTPS i `ssh://`,
 z końcówką `.git`. Do innej ścieżki agenta użyj `agents add`.
 Opcje globalne (`--home`, `--json`, `--offline`) podawaj przed podkomendą.
 
+## Obsługiwane agenty
+
+| ID | Globalnie | W projekcie |
+| --- | --- | --- |
+| `codex` | `~/.agents/skills` | `.agents/skills` |
+| `claude-code` | `~/.claude/skills` | `.claude/skills` |
+| `antigravity` | `~/.gemini/config/skills` | `.agents/skills` |
+| `opencode` | `~/.config/opencode/skills` | `.opencode/skills` |
+| `gemini-cli` | `~/.gemini/skills` | `.gemini/skills` |
+| `cursor` | `~/.cursor/skills` | `.cursor/skills` |
+| `goose` | `~/.config/goose/skills` | `.goose/skills` |
+| `github-copilot` | `~/.copilot/skills` | `.github/skills` |
+
+Nowa biblioteka otrzymuje wszystkie osiem profili. Do już istniejącej dodaj
+wykryte narzędzia bez zmiany własnych ścieżek i wdrożeń:
+
+```bash
+skills-admin agents discover --dry-run
+skills-admin agents discover
+skills-admin agents list
+skills-admin skills deploy my-skill --agent opencode --global
+```
+
+Wykrywanie sprawdza programy w PATH, znane katalogi konfiguracji, aplikacje
+w `/Applications` i `~/Applications` oraz rozszerzenie Copilota w VS Code.
+Nie uruchamia agentów ani nie czyta ich sekretów. `agents list` pokazuje
+oddzielnie wykrycie programu/konfiguracji i istnienie katalogu skilli;
+JSON zawiera również `builtin`, `detected` oraz `evidence`.
+Pozostawiona konfiguracja może nadal dawać pozytywny wynik wykrywania.
+
+Codex i Antigravity współdzielą projektowe `.agents/skills`. Skill wdrożony
+tam raz może być czytany przez oba narzędzia. Menedżer zachowuje jednego
+właściciela wdrożenia: ponowna próba zarządzania tym samym celem pod innym
+agentem daje konflikt z polem `managed_by` w JSON. Własne ścieżki obsługuje
+`agents add`/`agents set`.
+
+Profile obejmują natywny format `SKILL.md`; nie konwertujemy skilli na
+inne formaty instrukcji, np. pliki kontekstu Aidera. Źródła i uwagi
+o zgodności znajdują się w [architekturze](docs/03-architektura.md#ścieżki-agentów).
+
 ## Dane i ochrona plików
 
 Dane trafiają do `~/.skills-admin`; można użyć `SKILLS_ADMIN_HOME`
@@ -137,8 +178,8 @@ Stan dokumentacji: 2026-11-01.
 
 ## Założenia
 
-Pierwsza wersja obsługuje lokalne katalogi, repozytoria Git, Codex,
-Claude Code oraz własne ścieżki agentów. Instalacja do biblioteki
+Pierwsza wersja obsługuje lokalne katalogi, repozytoria Git, osiem
+wbudowanych profili agentów oraz własne ścieżki. Instalacja do biblioteki
 i udostępnienie agentowi to oddzielne operacje. Domyślną metodą
 udostępnienia jest kopia; symlink wymaga jawnego wyboru.
 

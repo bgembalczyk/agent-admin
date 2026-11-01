@@ -40,7 +40,8 @@ i jawne odrzucenie zmian wymagają `--yes`; `--dry-run` nie wymaga tego flagu.
 | Polecenie | Zachowanie |
 | --- | --- |
 | `init` | Tworzy katalog danych i domyślny rejestr agentów; powtórzenie jest no-op. |
-| `agents list` | Pokazuje ID, ścieżki i istnienie katalogów; nie skanuje całego dysku. |
+| `agents list` | Pokazuje ID, ścieżki, wykrycie narzędzia i istnienie katalogu skilli; JSON zawiera dowody wykrycia. |
+| `agents discover [--dry-run]` | Dodaje brakujące wykryte profile wbudowane. Zachowuje istniejące wpisy, ścieżki i wdrożenia; nie tworzy katalogów agentów. |
 | `agents add ID --global-path PATH [--project-path RELPATH]` | Rejestruje własnego agenta. ID musi być unikalne. |
 | `agents set ID --global-path PATH [--project-path RELPATH]` | Zmienia konfigurację; odmawia przy istniejących wdrożeniach danego agenta. |
 | `doctor` | Sprawdza stan, ścieżki, blokady, Git i niedokończone operacje; bez napraw. |
@@ -167,6 +168,12 @@ Wymóg obejmuje błędy parsowania argumentów; `--help` pozostaje tekstem.
   "warnings": []
 }
 ```
+
+`agents discover` zwraca także listy ID `detected` i `added`. Lista agentów
+zawiera `builtin`, `detected` (null dla własnych profili) i `evidence`:
+tablicę obiektów z `kind` i `path`. Są to sygnały obecności, bez oceny wersji
+ani uruchamiania agentów. Status wdrożenia zawiera `managed_by`, aby wskazać
+właściciela wspólnego celu, np. projektowego `.agents/skills`.
 
 Każda mutacja zwraca `changed`, `dry_run` i listę `actions` (typ, ścieżka,
 przyczyna). Podgląd ma `changed: false`; planowane zmiany opisuje `actions`.

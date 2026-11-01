@@ -11,6 +11,7 @@ Instalacja docelowa przez `pipx install skills-admin` albo
 | Moduł | Odpowiedzialność |
 | --- | --- |
 | `cli.py` | `argparse`, walidacja argumentów, wywołania operacji, tekst/JSON i exit codes |
+| `agents.py` | Wbudowane profile, wyznaczanie katalogów i wykrywanie programów/konfiguracji bez ich uruchamiania |
 | `tui.py` | Interfejs `curses`, nawigacja, formularze i przegląd planu przed użyciem tych samych operacji CLI |
 | `library.py` | Instalowanie, odczyt, aktualizowanie i usuwanie skilli |
 | `sources.py` | Odczyt lokalnych katalogów i repozytoriów przez program Git |
@@ -125,7 +126,7 @@ Nieznana wyższa wersja schematu blokuje operacje; nie resetujemy danych.
 
 ## Ścieżki agentów
 
-Domyślne wpisy to Codex i Claude Code. Nie zarządzamy katalogami systemowymi,
+Domyślne wpisy obejmują osiem profili poniżej. Nie zarządzamy katalogami systemowymi,
 skillami wbudowanymi w aplikacje ani instalacjami należącymi do pluginów.
 Innych agentów można dodać przez `agents add`.
 
@@ -133,12 +134,43 @@ Innych agentów można dodać przez `agents add`.
 | --- | --- | --- |
 | Codex | `~/.agents/skills` | `.agents/skills` |
 | Claude Code | `~/.claude/skills` | `.claude/skills` |
+| Antigravity | `~/.gemini/config/skills` | `.agents/skills` |
+| OpenCode | `~/.config/opencode/skills` | `.opencode/skills` |
+| Gemini CLI | `~/.gemini/skills` | `.gemini/skills` |
+| Cursor | `~/.cursor/skills` | `.cursor/skills` |
+| Goose | `~/.config/goose/skills` | `.goose/skills` |
+| GitHub Copilot | `~/.copilot/skills` | `.github/skills` |
 
 Podstawy: [dokumentacja dostosowania Codex](https://learn.chatgpt.com/docs/customization/overview)
 oraz [dokumentacja Claude Code](https://code.claude.com/docs/en/skills).
 Są to katalogi obsługiwane przez nasz adapter; nie deklarujemy pełnego modelu
 dziedziczenia i wykrywania każdego agenta. Dawne lub niestandardowe ścieżki
 można zarejestrować osobnym ID.
+
+Pozostałe ścieżki potwierdzają oficjalne dokumentacje:
+[Antigravity](https://antigravity.google/docs/skills/),
+[OpenCode](https://opencode.ai/docs/skills/),
+[Gemini CLI](https://geminicli.com/docs/cli/skills/),
+[Cursor](https://prod.cursor.com/help/customization/skills),
+[Goose](https://goose-docs.ai/docs/guides/context-engineering/using-skills/)
+i [Copilot](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills).
+Profil Goose używa zgodnych wstecznie katalogów własnych tego narzędzia,
+aby umożliwić niezależne wdrożenia; aktualny Goose rozpoznaje też `.agents/skills`.
+Profil Antigravity używa wspólnego katalogu dla App/CLI/IDE, bez migracji
+plików z dawnych lokalizacji `.gemini/antigravity*/skills`.
+
+Nowe biblioteki zapisują osiem domyślnych profili. Istniejących bibliotek
+nie zmieniamy przy odczycie: `agents discover` dodaje wyłącznie wykryte,
+brakujące ID, z tą samą blokadą i dziennikiem co inne zmiany metadanych.
+TUI udostępnia tę operację pod `A`, z podglądem i potwierdzeniem.
+Wykrywanie używa PATH, określonych katalogów konfiguracji, znanych nazw
+aplikacji macOS i katalogu rozszerzeń VS Code dla Copilota. Nie czyta treści
+konfiguracji i nie uruchamia znalezionych programów. Nie wykrywa agentów
+nieznanych rejestrowi, a pozostawione pliki mogą dać wynik pozytywny.
+
+Wspólna ścieżka nie oznacza osobnego wdrożenia na każdego agenta.
+Jednym fizycznym katalogiem zarządza jeden rekord; w pozostałych zakresach
+status wskazuje `managed_by`. Ponowne przejęcie takiego celu jest konfliktem.
 
 ## Odczyt źródła i walidacja
 

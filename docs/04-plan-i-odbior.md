@@ -54,6 +54,9 @@ do końca implementacji.
 | A-30 | Deploy w TUI, anulowanie planu, ponowny deploy z potwierdzeniem | Anulowanie niczego nie zmienia; potwierdzenie zapisuje poprawne wdrożenie. | F-13 |
 | A-31 | Brak podkomendy bez terminala lub z JSON, jawne TUI bez terminala | Exit 2; JSON pozostaje jednym dokumentem bez sekwencji sterujących terminala. | F-13 |
 | A-32 | Ręcznie zmieniony cel i operacja TUI | Ten sam konflikt co w CLI; brak obejścia ochrony danych. | F-13 |
+| A-33 | Wdrożenie każdego wbudowanego profilu globalnie i projektowo | Poprawne katalogi, stan `managed` oraz bezpieczne usunięcie wdrożenia. | F-14 |
+| A-34 | Wykrywanie, podgląd i dwukrotne `agents discover` przy własnych ścieżkach | Dodane tylko brakujące wykryte ID, bez zmian konfiguracji i katalogów agentów; powtórzenie no-op. | F-14 |
+| A-35 | Wspólny cel Codex i Antigravity w jednym projekcie | Status wskazuje właściciela; próba drugiego przejęcia odmawia i zachowuje pliki. | F-14 |
 
 Weryfikacja przerwań używa kontrolowanego zatrzymania procesu w punktach
 zapisu. Sama symulacja wyjątku nie wystarcza do dowodu odzyskania po awarii.
@@ -63,7 +66,7 @@ publicznego kontraktu źródeł CLI.
 
 ## Warunki wydania 0.1
 
-- F-01–F-13 mają pokrycie w scenariuszach i przechodzą w izolowanym środowisku.
+- F-01–F-14 mają pokrycie w scenariuszach i przechodzą w izolowanym środowisku.
 - Dokumentacja `--help` zgadza się z kontraktem CLI, przykładami i JSON.
 - Żadna komenda nie wymaga uruchomionej aplikacji desktopowej ani Node.js.
 - Instalacja pakietu tworzy działające polecenie `skills-admin`.
