@@ -50,6 +50,10 @@ do końca implementacji.
 | A-26 | Własny agent ze ścieżką globalną i projektową | Taki sam cykl wdrożenia jak dla agentów wbudowanych. | F-05 |
 | A-27 | Brak `--agent`, dwa zakresy lub brak zakresu w deploy | Exit 2 i brak zapisów. | F-05, F-11 |
 | A-28 | Dane mają nieznaną wersję schematu | Błąd, brak resetu i niejawnej migracji. | F-12 |
+| A-29 | Uruchomienie bez argumentów w terminalu oraz jawne `tui` | Interaktywna lista; nawigacja, podgląd i wyjście przywracają terminal. | F-13 |
+| A-30 | Deploy w TUI, anulowanie planu, ponowny deploy z potwierdzeniem | Anulowanie niczego nie zmienia; potwierdzenie zapisuje poprawne wdrożenie. | F-13 |
+| A-31 | Brak podkomendy bez terminala lub z JSON, jawne TUI bez terminala | Exit 2; JSON pozostaje jednym dokumentem bez sekwencji sterujących terminala. | F-13 |
+| A-32 | Ręcznie zmieniony cel i operacja TUI | Ten sam konflikt co w CLI; brak obejścia ochrony danych. | F-13 |
 
 Weryfikacja przerwań używa kontrolowanego zatrzymania procesu w punktach
 zapisu. Sama symulacja wyjątku nie wystarcza do dowodu odzyskania po awarii.
@@ -59,7 +63,7 @@ publicznego kontraktu źródeł CLI.
 
 ## Warunki wydania 0.1
 
-- F-01–F-12 mają pokrycie w scenariuszach i przechodzą w izolowanym środowisku.
+- F-01–F-13 mają pokrycie w scenariuszach i przechodzą w izolowanym środowisku.
 - Dokumentacja `--help` zgadza się z kontraktem CLI, przykładami i JSON.
 - Żadna komenda nie wymaga uruchomionej aplikacji desktopowej ani Node.js.
 - Instalacja pakietu tworzy działające polecenie `skills-admin`.
@@ -96,5 +100,4 @@ publicznego kontraktu źródeł CLI.
 Marketplace wymaga stabilnego API, zasad cache i modelu identyfikacji źródeł.
 Synchronizacja Git między urządzeniami wymaga osobnego modelu konfliktów
 oraz rozdzielenia danych przenośnych od lokalnych ścieżek.
-TUI ma sens dopiero, gdy obsługa większej biblioteki ujawni konkretny problem.
-Te funkcje nie blokują ukończenia 0.1.
+Marketplace i synchronizacja między komputerami nie blokują ukończenia 0.1.

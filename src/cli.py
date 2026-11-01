@@ -32,7 +32,8 @@ def parser():
     root.add_argument(
         "--offline", action="store_true", help="Disallow remote source access"
     )
-    groups = root.add_subparsers(dest="group", required=True)
+    groups = root.add_subparsers(dest="group")
+    groups.add_parser("tui", help="Open the interactive terminal interface")
 
     def mutation(p, yes=False):
         p.add_argument(
@@ -346,6 +347,20 @@ def main(argv=None):
         store = Store(
             args.home or os.environ.get("SKILLS_ADMIN_HOME", "~/.skills-admin")
         )
+        if args.group is None:
+            require(
+                not json_mode and sys.stdin.isatty() and sys.stdout.isatty(),
+                "INVALID_ARGUMENT",
+                "Choose a command; interactive mode requires a terminal. See --help.",
+            )
+            args.group = "tui"
+        if args.group == "tui":
+            require(
+                not json_mode, "INVALID_ARGUMENT", "TUI cannot be combined with --json"
+            )
+            from .tui import launch
+
+            return launch(store, offline=args.offline)
         if args.group == "skills" and args.command == "validate":
             data = validate(Path(args.path).expanduser().resolve())
             data.pop("content")

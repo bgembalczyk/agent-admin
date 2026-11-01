@@ -31,6 +31,7 @@ wdrożenia tych możliwości w CLI.
 | Wdrażanie globalne i projektowe, kopie i symlinki | MVP |
 | Podgląd, różnice, wykrywanie aktualizacji | MVP |
 | Dowolne katalogi agentów | MVP |
+| Interaktywna lista, podgląd i operacje z potwierdzeniem w TUI | MVP |
 | Presety i tagi | 0.2 |
 | Eksport, import archiwów i kopie biblioteki | 0.3 |
 | Marketplace i synchronizacja między komputerami | Po MVP, osobna decyzja |
@@ -52,6 +53,7 @@ wdrożenia tych możliwości w CLI.
 | F-10 | Import istniejącego skilla od agenta bez przejęcia jego katalogu. |
 | F-11 | Podgląd zmian `--dry-run`, wynik JSON i stabilne kody zakończenia. |
 | F-12 | Blokada równoległych zapisów, odzyskanie przerwanej operacji i diagnostyka. |
+| F-13 | TUI w terminalu, obok nieinteraktywnych komend i JSON, korzystające z tych samych operacji. |
 
 ## Zasady użytkowe
 
@@ -73,7 +75,7 @@ Praca lokalna i odczyt stanu nie wymagają sieci ani konta użytkownika.
 Windows pozostaje poza zakresem MVP; nie projektujemy pod niego adapterów
 systemowych ani testów zgodności.
 
-MVP nie zawiera serwera, demona, TUI, telemetrii, resolvera zależności skilli,
+MVP nie zawiera serwera, demona, telemetrii, resolvera zależności skilli,
 instalowania pakietów systemowych ani synchronizacji katalogów w tle.
 
 ## Założenia skali

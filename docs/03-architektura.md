@@ -11,6 +11,7 @@ Instalacja docelowa przez `pipx install skills-admin` albo
 | Moduł | Odpowiedzialność |
 | --- | --- |
 | `cli.py` | `argparse`, walidacja argumentów, wywołania operacji, tekst/JSON i exit codes |
+| `tui.py` | Interfejs `curses`, nawigacja, formularze i przegląd planu przed użyciem tych samych operacji CLI |
 | `library.py` | Instalowanie, odczyt, aktualizowanie i usuwanie skilli |
 | `sources.py` | Odczyt lokalnych katalogów i repozytoriów przez program Git |
 | `deployments.py` | Wyznaczanie celów, stan, kopiowanie, linkowanie i usuwanie wdrożeń |
@@ -26,6 +27,10 @@ Biblioteka standardowa: `argparse`, `pathlib`, `json`, `hashlib`, `shutil`,
 Jedyna planowana zależność wykonawcza: `PyYAML` do bezpiecznego odczytu
 frontmatter. Blokadę między procesami na macOS i Linux realizuje `fcntl.flock`.
 Bez parsera YAML pisanego ręcznie i bez uzależnienia CLI od frameworka TUI.
+TUI używa `curses` z biblioteki standardowej, ładowanego dopiero przy
+uruchomieniu trybu interaktywnego. Blokada obejmuje pojedynczą operację,
+a nie cały czas otwarcia interfejsu. Operacje Git są synchroniczne i pokazują
+komunikat oczekiwania; nie dodajemy procesów w tle.
 Testy mogą używać `unittest` i katalogów tymczasowych.
 
 ## Katalog danych

@@ -5,6 +5,34 @@ Jedna biblioteka, lokalne źródła i Git, wdrożenia globalne i projektowe,
 kopie i symlinki, kontrola zmian, aktualizacje oraz odzyskiwanie po awarii.
 Wymagany Python 3.12+. Git jest potrzebny wyłącznie dla źródeł Git.
 
+## Tryb interaktywny
+
+```bash
+skills-admin
+# albo jawnie:
+skills-admin tui
+```
+
+Bez podkomendy program otwiera TUI, jeśli stdin i stdout są terminalem.
+Przy pierwszym uruchomieniu proponuje inicjalizację biblioteki; można anulować.
+TUI używa standardowego `curses`, bez dodatkowych zależności.
+
+Strzałki lub `j`/`k` wybierają skill, Enter otwiera `SKILL.md`.
+`/` filtruje listę, `a` zmienia agenta, `p` ustawia projekt (pusta ścieżka
+przywraca zakres globalny), `m` przełącza metodę copy/symlink.
+`i` instaluje skill, `d` wdraża, `x` usuwa wdrożenie, `u` aktualizuje,
+a `D` usuwa skill z biblioteki. Zmiany wymagają przeglądu planu
+i potwierdzenia klawiszem `y`. `?` pokazuje wszystkie skróty, `q` zamyka TUI.
+Minimalny rozmiar terminala: 72 kolumny i 14 wierszy.
+
+Istniejące podkomendy działają bez interakcji. `--json` oraz przekierowanie
+wejścia/wyjścia nie uruchamiają TUI automatycznie; wymagają podkomendy.
+Opcje globalne podawaj przed `tui`, np.:
+
+```bash
+skills-admin --home /tmp/test-skills --offline tui
+```
+
 ## Instalacja z repozytorium
 
 ```bash

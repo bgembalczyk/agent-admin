@@ -11,7 +11,15 @@ Opcje globalne występują przed podkomendą:
 skills-admin [--home PATH] [--json] [--offline] COMMAND ...
 skills-admin --help
 skills-admin --version
+skills-admin [--home PATH] [--offline] tui
 ```
+
+Bez podkomendy, z terminalem na stdin i stdout i bez `--json`, program
+otwiera TUI. Jawne `tui` również wymaga terminala i odrzuca `--json`.
+Bez terminala albo z `--json` brak podkomendy jest błędem argumentów.
+Interfejs używa tych samych poleceń i blokad co CLI. Każda mutacja jest
+poprzedzona planem `--dry-run` i potwierdzeniem `y`; nie trzyma blokady
+biblioteki podczas oczekiwania na decyzję użytkownika.
 
 `--home` wybiera cały katalog danych. Kolejność: opcja CLI,
 `SKILLS_ADMIN_HOME`, `~/.skills-admin`. Względna ścieżka jest liczona od CWD.
