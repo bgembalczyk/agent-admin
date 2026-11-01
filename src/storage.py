@@ -144,7 +144,16 @@ class Store:
         )
 
     def commit(self, state, target=None, source=None, link=None):
-        """The caller holds locked(); each operation changes at most one target."""
+        changes = (
+            []
+            if target is None
+            else [{"target": target, "source": source, "link": link}]
+        )
+        backups = self.commit_batch(state, changes)
+        return backups[0] if backups else None
+
+    def commit_batch(self, state, changes):
+        """Prepare every payload before replacing any target; caller holds the lock."""
         self.ready()
         operation = uuid4().hex
         directory = self.home / "transactions" / operation
@@ -152,54 +161,96 @@ class Store:
         sync_directory(directory.parent)
         sync_directory(self.home)
         journal_path = directory / "journal.json"
-        old = stage = None
-        created = []
-        if target is not None:
-            target = Path(target).absolute()
-            old = target.parent / f".skills-admin-{operation}-old"
-            stage = target.parent / f".skills-admin-{operation}-new"
+        entries, targets = [], []
+        for index, change in enumerate(changes):
+            target = Path(change["target"]).absolute()
+            require(
+                not any(
+                    target == old
+                    or target.is_relative_to(old)
+                    or old.is_relative_to(target)
+                    for old in targets
+                ),
+                "TARGET_CONFLICT",
+                "Transaction targets must not overlap",
+                4,
+                path=str(target),
+            )
+            targets.append(target)
+            created = []
             parent = target.parent
             while not parent.exists():
                 created.append(str(parent))
                 parent = parent.parent
+            link, source = change.get("link"), change.get("source")
+            previous_signature = signature(target)
+            next_signature = (
+                "link:" + str(link)
+                if link
+                else "dir:" + fingerprint(source)
+                if source
+                else None
+            )
+            require(
+                "expected_old_signature" not in change
+                or previous_signature == change["expected_old_signature"],
+                "LOCAL_CHANGES",
+                "Target changed after review",
+                4,
+                path=str(target),
+            )
+            require(
+                "expected_signature" not in change
+                or next_signature == change["expected_signature"],
+                "LOCAL_CHANGES",
+                "Source changed after review",
+                4,
+                path=str(source),
+            )
+            entries.append(
+                {
+                    "target": str(target),
+                    "old": str(
+                        target.parent / f".skills-admin-{operation}-{index}-old"
+                    ),
+                    "stage": str(
+                        target.parent / f".skills-admin-{operation}-{index}-new"
+                    ),
+                    "old_signature": previous_signature,
+                    "new_signature": next_signature,
+                    "created_parents": created,
+                }
+            )
         journal = {
             "phase": "pending",
             "operation": operation,
             "old_state": deepcopy(self.state),
             "new_state": state,
-            "target": str(target) if target is not None else None,
-            "old": str(old) if old else None,
-            "stage": str(stage) if stage else None,
-            "old_signature": signature(target) if target is not None else None,
-            "new_signature": ("link:" + str(link))
-            if link
-            else ("dir:" + fingerprint(source))
-            if source
-            else None,
-            "created_parents": created,
+            "changes": entries,
         }
         atomic_json(journal_path, journal)
         checkpoint("after_journal")
-        backup = None
+        backups = []
         try:
-            if target is not None:
+            for entry, change in zip(entries, changes):
+                target, stage = Path(entry["target"]), Path(entry["stage"])
                 target.parent.mkdir(parents=True, exist_ok=True)
-                for parent in reversed(created):
+                for parent in reversed(entry["created_parents"]):
                     sync_directory(Path(parent).parent)
-                if source:
-                    copy_tree(source, stage)
-                elif link:
+                if change.get("source"):
+                    copy_tree(change["source"], stage)
+                elif change.get("link"):
                     try:
-                        stage.symlink_to(link, target_is_directory=True)
+                        stage.symlink_to(change["link"], target_is_directory=True)
                     except OSError as exc:
                         raise Error(
                             "SYMLINK_UNAVAILABLE",
-                            "Cannot create symlink; use --mode copy",
+                            "Cannot create symlink; no copy fallback is permitted",
                             5,
                             path=str(target),
                         ) from exc
                 require(
-                    signature(stage) == journal["new_signature"],
+                    signature(stage) == entry["new_signature"],
                     "LOCAL_CHANGES",
                     "Source changed while preparing files",
                     4,
@@ -208,26 +259,39 @@ class Store:
                     for base, _, _ in os.walk(stage, topdown=False):
                         sync_directory(base)
                 sync_directory(target.parent)
+            checkpoint("after_prepare")
+            for entry in entries:
+                target, old, stage = (
+                    Path(entry[key]) for key in ("target", "old", "stage")
+                )
                 require(
-                    signature(target) == journal["old_signature"],
+                    signature(target) == entry["old_signature"],
                     "LOCAL_CHANGES",
                     "Target changed before replacement",
                     4,
                     path=str(target),
                 )
-                if journal["old_signature"] is not None:
+                if entry["old_signature"] is not None:
                     os.replace(target, old)
                     sync_directory(target.parent)
                 checkpoint("after_backup")
-                if journal["new_signature"] is not None:
+                if entry["new_signature"] is not None:
                     os.replace(stage, target)
                     sync_directory(target.parent)
                 checkpoint("after_target")
             atomic_json(self.path, state)
             checkpoint("after_state")
-            if old and (old.exists() or old.is_symlink()):
-                backup = self.home / "backups" / operation / "original"
-                backup.parent.mkdir(parents=True, mode=0o700)
+            for index, entry in enumerate(entries):
+                old = Path(entry["old"])
+                if not old.exists() and not old.is_symlink():
+                    continue
+                backup = (
+                    self.home
+                    / "backups"
+                    / operation
+                    / ("original" if len(entries) == 1 else f"{index}-original")
+                )
+                backup.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
                 if old.is_symlink():
                     backup.symlink_to(os.readlink(old))
                 elif old.is_dir():
@@ -240,19 +304,19 @@ class Store:
                 else:
                     shutil.copy2(old, backup)
                 sync_directory(backup.parent)
+                backups.append(str(backup))
             journal["phase"] = "complete"
             atomic_json(journal_path, journal)
             self.state = state
         except Exception:
             self.rollback(journal_path)
             raise
-        if old:
-            remove_path(old)
-        if stage:
-            remove_path(stage)
+        for entry in entries:
+            remove_path(Path(entry["old"]))
+            remove_path(Path(entry["stage"]))
         shutil.rmtree(directory)
         sync_directory(directory.parent)
-        return str(backup) if backup else None
+        return backups
 
     def rollback(self, journal_path):
         journal = read_json(journal_path)
@@ -266,41 +330,45 @@ class Store:
             4,
             journal=str(journal_path),
         )
-        if journal["target"]:
-            target, old, stage = (
-                Path(journal[key]) for key in ("target", "old", "stage")
-            )
-            current = signature(target)
-            previous = signature(old)
+        # Older releases journaled a single target; keep their recovery path intact.
+        entries = journal.get("changes", [journal] if journal.get("target") else [])
+        for entry in entries:
+            target, old = Path(entry["target"]), Path(entry["old"])
+            current, previous = signature(target), signature(old)
             require(
-                current in (None, journal["old_signature"], journal["new_signature"]),
+                current in (None, entry["old_signature"], entry["new_signature"]),
                 "RECOVERY_REQUIRED",
-                "Target changed after interruption; preserved files and backup",
+                "Target changed after interruption; preserved all files and backups",
                 4,
                 path=str(target),
                 backup=str(old),
             )
             require(
-                previous in (None, journal["old_signature"]),
+                previous in (None, entry["old_signature"]),
                 "RECOVERY_REQUIRED",
                 "Backup changed after interruption",
                 4,
                 backup=str(old),
             )
-            if previous is not None:
+            require(
+                previous is not None
+                or entry["old_signature"] is None
+                or current == entry["old_signature"],
+                "RECOVERY_REQUIRED",
+                "Original target is missing; inspect backup manually",
+                4,
+                backup=str(old),
+            )
+        for entry in reversed(entries):
+            target, old, stage = (
+                Path(entry[key]) for key in ("target", "old", "stage")
+            )
+            if signature(old) is not None:
                 remove_path(target)
                 os.replace(old, target)
                 sync_directory(target.parent)
-            elif journal["old_signature"] is None:
+            elif entry["old_signature"] is None:
                 remove_path(target)
-            else:
-                require(
-                    current == journal["old_signature"],
-                    "RECOVERY_REQUIRED",
-                    "Original target is missing; inspect backup manually",
-                    4,
-                    backup=str(old),
-                )
             remove_path(stage)
         if journal["old_state"] is None:
             self.path.unlink(missing_ok=True)
@@ -310,7 +378,10 @@ class Store:
         journal["phase"] = "rolled_back"
         atomic_json(journal_path, journal)
         self.state = journal["old_state"]
-        for parent in journal["created_parents"]:
+        parents = {parent for entry in entries for parent in entry["created_parents"]}
+        for parent in sorted(
+            parents, key=lambda value: len(Path(value).parts), reverse=True
+        ):
             try:
                 Path(parent).rmdir()
             except OSError:

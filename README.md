@@ -2,7 +2,7 @@
 
 CLI w Pythonie do zarządzania skillami agentów AI na macOS i Linux.
 Jedna biblioteka, lokalne źródła i Git, wdrożenia globalne i projektowe,
-kopie i symlinki, kontrola zmian, aktualizacje oraz odzyskiwanie po awarii.
+symlinki, kontrola zmian, aktualizacje oraz odzyskiwanie po awarii.
 Wymagany Python 3.12+. Git jest potrzebny wyłącznie dla źródeł Git.
 
 ## Tryb interaktywny
@@ -14,12 +14,28 @@ skills-admin tui
 ```
 
 Bez podkomendy program otwiera TUI, jeśli stdin i stdout są terminalem.
-Przy pierwszym uruchomieniu proponuje inicjalizację biblioteki; można anulować.
+Przy pierwszym uruchomieniu otwiera kreator:
+
+1. Pokazuje wykryte i już skonfigurowane agenty. Wybierasz, które dołączyć.
+2. Pyta, czy przyszłe wykryte agenty dodawać automatycznie. Domyślnie ta
+   funkcja jest wyłączona; wyraźnie pominięte agenty pozostają wykluczone.
+3. Pokazuje istniejące skille wybranych agentów, również w zgodnych starszych
+   katalogach i podkatalogach. Każde wystąpienie wybierasz osobno.
+   Identyczne wersje są oznaczone jako duplikaty; różne treści pod tą samą
+   nazwą jako konflikt. Enter pokazuje ścieżki identycznych wystąpień.
+4. Po przeglądzie planu i potwierdzeniu zapisuje ustawienia, importuje każdą
+   wybraną wersję raz i zastępuje zaznaczone katalogi symlinkami do biblioteki.
+   Zachowuje oryginały w backupach. Niezaznaczone wystąpienia pozostają bez zmian.
+
+Spacja zmienia zaznaczenie, `y` przechodzi dalej, Esc anuluje cały kreator.
+Przed końcowym potwierdzeniem pliki i konfiguracja nie są zmieniane.
+Kreator można ponowić przez `skills-admin setup` lub `S` w TUI. Istniejąca
+biblioteka ze starszej wersji pokaże go przy pierwszym wejściu do nowego TUI.
 TUI używa standardowego `curses`, bez dodatkowych zależności.
 
 Strzałki lub `j`/`k` wybierają skill, Enter otwiera `SKILL.md`.
 `/` filtruje listę, `a` zmienia agenta, `p` ustawia projekt (pusta ścieżka
-przywraca zakres globalny), `m` przełącza metodę copy/symlink.
+przywraca zakres globalny), `S` otwiera konfigurację i przejęcie skilli.
 `A` wykrywa i proponuje dodanie brakujących agentów do istniejącej biblioteki.
 `i` instaluje skill, `d` wdraża, `x` usuwa wdrożenie, `u` aktualizuje,
 a `D` usuwa skill z biblioteki. Zmiany wymagają przeglądu planu
@@ -53,7 +69,7 @@ python3 -m venv .venv
 ## Pierwsze użycie
 
 ```bash
-skills-admin init
+skills-admin init --agent codex
 skills-admin agents list
 skills-admin skills install ./my-skill
 skills-admin skills show my-skill --content
@@ -72,9 +88,10 @@ description: Review changes before committing code.
 Read the diff and report concrete issues.
 ```
 
-Instalacja dodaje skill tylko do biblioteki. `deploy` domyślnie tworzy kopię.
-Opcja `--mode symlink` udostępnia bieżącą bibliotekę, więc jej edycje
-i aktualizacje są od razu widoczne przez link.
+Instalacja dodaje skill tylko do biblioteki. `deploy` zawsze tworzy symlink.
+Edycje i aktualizacje centralnego katalogu są od razu widoczne u agentów.
+Hardlinków katalogów nie używamy; aktualizacja biblioteki zastępuje cały
+katalog, a symlink nadal prowadzi do jego bieżącej wersji.
 
 ```bash
 skills-admin skills install https://github.com/example/agent-skills.git --path skills/code-review --ref main
@@ -102,8 +119,12 @@ Opcje globalne (`--home`, `--json`, `--offline`) podawaj przed podkomendą.
 | `goose` | `~/.config/goose/skills` | `.goose/skills` |
 | `github-copilot` | `~/.copilot/skills` | `.github/skills` |
 
-Nowa biblioteka otrzymuje wszystkie osiem profili. Do już istniejącej dodaj
-wykryte narzędzia bez zmiany własnych ścieżek i wdrożeń:
+Nowa biblioteka otrzymuje wyłącznie wybrane profile. `init` w terminalu
+uruchamia kreator; w skrypcie użyj powtarzalnego `--agent ID`, np.
+`skills-admin --json init --agent codex --agent opencode`.
+Bez tych opcji inicjalizacja nie rejestruje agentów.
+Opcja `init --auto-add-agents` jawnie włącza automatyczne dodawanie.
+Do istniejącej biblioteki można też dodać wykryte, niewykluczone narzędzia:
 
 ```bash
 skills-admin agents discover --dry-run
@@ -121,8 +142,9 @@ Pozostawiona konfiguracja może nadal dawać pozytywny wynik wykrywania.
 
 Codex i Antigravity współdzielą projektowe `.agents/skills`. Skill wdrożony
 tam raz może być czytany przez oba narzędzia. Menedżer zachowuje jednego
-właściciela wdrożenia: ponowna próba zarządzania tym samym celem pod innym
-agentem daje konflikt z polem `managed_by` w JSON. Własne ścieżki obsługuje
+właściciela wdrożenia. Pozostałe agenty pokazują stan `shared` i `managed_by`;
+ponowny deploy jest no-op. Usunięcie linku wymaga wskazania właściciela.
+Własne ścieżki obsługuje
 `agents add`/`agents set`.
 
 Profile obejmują natywny format `SKILL.md`; nie konwertujemy skilli na
@@ -136,6 +158,19 @@ albo `skills-admin --home /inna/sciezka ...`. Katalogi agentów powstają
 dopiero przy wdrożeniu. Obce katalogi nie są przejmowane ani nadpisywane.
 Ręczne zmiany blokują aktualizację lub wdrożenie do czasu jawnego zastąpienia
 z backupem. Wszystkie komendy mutujące mają `--dry-run`.
+
+Kreator przejmuje tylko wskazane istniejące katalogi. Różne wersje tej samej
+nazwy wymagają wyboru jednej; pozostałe mogą zostać poza zarządzaniem.
+Wersja różniąca się od już istniejącego skilla centralnego jest blokowana,
+aby nie nadpisać biblioteki. Skille przejęte bez repozytorium upstream edytuje
+się bezpośrednio w centralnym katalogu; nie pobierają zmian ze swojego dawnego
+katalogu agenta, który jest już linkiem.
+
+Stare zarządzane kopie są odczytywane i mogą być przejęte przez kreator albo
+zamienione na link przy kolejnym `deploy`. Zmieniona kopia wymaga jawnego
+`--replace --yes`. Nie powstają nowe wdrożenia przez kopiowanie.
+Automatyczne dodawanie działa przy kolejnym poleceniu lub odświeżeniu TUI,
+bez demona. Nigdy automatycznie nie przejmuje skilli nowo wykrytego agenta.
 
 ```bash
 skills-admin doctor
@@ -181,7 +216,8 @@ Stan dokumentacji: 2026-11-01.
 Pierwsza wersja obsługuje lokalne katalogi, repozytoria Git, osiem
 wbudowanych profili agentów oraz własne ścieżki. Instalacja do biblioteki
 i udostępnienie agentowi to oddzielne operacje. Domyślną metodą
-udostępnienia jest kopia; symlink wymaga jawnego wyboru.
+udostępnienia jest symlink. Przy pierwszym uruchomieniu wybierasz agenty
+i istniejące skille do przejęcia.
 
 Nie zakładamy kompatybilności z bazą ani konfiguracją Skills Managera.
 

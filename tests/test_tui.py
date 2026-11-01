@@ -21,7 +21,7 @@ from unittest.mock import patch
 from skills_admin import cli, library
 from skills_admin.errors import Error
 from skills_admin.storage import Store
-from skills_admin.tui import Browser, clean
+from skills_admin.tui import Browser, clean, launch
 
 
 class Screen:
@@ -73,6 +73,7 @@ class TUITest(unittest.TestCase):
             state["agents"] = {
                 "test": library.agent_config(self.target, ".test/skills")
             }
+            state["settings"]["onboarding_complete"] = True
             self.store.commit(state)
             library.install(self.store, str(self.source))
         self.browser = Browser(self.store)
@@ -105,6 +106,15 @@ class TUITest(unittest.TestCase):
 
     def test_conflict_stays_protected(self):
         self.browser.handle(Screen(["y"], self.store), "d")
+        import shutil
+
+        target = self.target / "code-review"
+        target.unlink()
+        shutil.copytree(self.store.skills / "code-review", target)
+        with self.store.locked():
+            state = deepcopy(self.store.state)
+            state["deployments"][0]["mode"] = "copy"
+            self.store.commit(state)
         path = self.target / "code-review/manual.txt"
         path.write_text("keep")
         with self.assertRaises(Error) as context:
@@ -114,10 +124,13 @@ class TUITest(unittest.TestCase):
 
     def test_init_requires_review_without_creating_data_on_cancel(self):
         store = Store(self.base / "fresh")
-        Browser(store).run(Screen(["n"]))
+        Browser(store).run(Screen(["\x1b"]))
         self.assertFalse(store.home.exists())
-        with patch("skills_admin.agents.Path.home", return_value=self.base):
-            Browser(store).run(Screen(["y", "q"], store))
+        with (
+            patch("skills_admin.agents.Path.home", return_value=self.base),
+            patch("skills_admin.agents.evidence", return_value=[]),
+        ):
+            Browser(store).run(Screen(["y", "n", "y", "y", "\n", "q"], store))
         self.assertTrue(store.path.exists())
 
     def test_headless_and_default_dispatch(self):
@@ -203,6 +216,17 @@ class TUITest(unittest.TestCase):
             self.assertFalse(
                 self.browser.modal(screen, "Plan", "Remove skill", confirm=True)
             )
+
+    def test_interrupted_write_reports_recovery_after_restoring_terminal(self):
+        with (
+            patch("sys.stdin.isatty", return_value=True),
+            patch("sys.stdout.isatty", return_value=True),
+            patch("skills_admin.tui.curses.wrapper", side_effect=KeyboardInterrupt),
+            patch.object(self.store, "pending", return_value=[Path("journal.json")]),
+        ):
+            with self.assertRaises(Error) as context:
+                launch(self.store)
+        self.assertEqual(context.exception.code, "RECOVERY_REQUIRED")
 
     def test_agent_discovery_can_be_reviewed_and_cancelled(self):
         with (

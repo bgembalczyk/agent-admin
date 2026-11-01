@@ -26,16 +26,31 @@ def action(kind, path, reason):
     return {"type": kind, "path": str(path), "reason": reason}
 
 
-def initialize(store, dry_run=False):
+def initial_state(selected=(), auto_add=False):
+    profiles = defaults()
+    require(
+        all(name in profiles for name in selected),
+        "INVALID_ARGUMENT",
+        "Unknown built-in agent",
+    )
+    return {
+        "schema_version": 1,
+        "agents": {name: profiles[name] for name in selected},
+        "skills": {},
+        "deployments": [],
+        "settings": {
+            "onboarding_complete": False,
+            "auto_add_agents": auto_add,
+            "excluded_agents": [],
+        },
+    }
+
+
+def initialize(store, dry_run=False, selected=(), auto_add=False):
     store.ready()
     if store.state is not None:
         return result(dry_run=dry_run, home=str(store.home))
-    state = {
-        "schema_version": 1,
-        "agents": defaults(),
-        "skills": {},
-        "deployments": [],
-    }
+    state = initial_state(selected, auto_add)
     actions = [action("init", store.home, "initialize library")]
     if not dry_run:
         store.commit(state)
@@ -49,6 +64,8 @@ def discover_agents(store, dry_run=False):
         if not evidence(name):
             continue
         detected.append(name)
+        if name in state.get("settings", {}).get("excluded_agents", []):
+            continue
         if name not in state["agents"]:
             disjoint(config["global_resolved"], store.home)
             state["agents"][name] = config
@@ -63,6 +80,16 @@ def discover_agents(store, dry_run=False):
     if actions and not dry_run:
         store.commit(state)
     return result(actions, dry_run, detected=sorted(detected), added=sorted(added))
+
+
+def auto_discover(store):
+    if (
+        store.state
+        and store.state.get("settings", {}).get("auto_add_agents", False)
+        and not store.pending()
+    ):
+        return discover_agents(store)
+    return result()
 
 
 def configure_agent(

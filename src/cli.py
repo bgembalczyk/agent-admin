@@ -34,6 +34,9 @@ def parser():
     )
     groups = root.add_subparsers(dest="group")
     groups.add_parser("tui", help="Open the interactive terminal interface")
+    groups.add_parser(
+        "setup", help="Choose agents and existing skills for central management"
+    )
 
     def mutation(p, yes=False):
         p.add_argument(
@@ -60,6 +63,17 @@ def parser():
         )
 
     p = groups.add_parser("init", help="Initialize an independent library")
+    p.add_argument(
+        "--agent",
+        action="append",
+        default=[],
+        help="Register only this built-in agent (repeatable)",
+    )
+    p.add_argument(
+        "--auto-add-agents",
+        action="store_true",
+        help="Opt in to automatic registration of newly detected agents",
+    )
     mutation(p)
     p = groups.add_parser("doctor", help="Diagnose state and interrupted operations")
     p.add_argument(
@@ -119,7 +133,7 @@ def parser():
         p.add_argument("name")
         scope(p)
         if command == "deploy":
-            p.add_argument("--mode", choices=("copy", "symlink"), default="copy")
+            p.add_argument("--mode", choices=("symlink",), default="symlink")
         p.add_argument(
             "--replace",
             action="store_true",
@@ -176,11 +190,12 @@ def doctor(store, args):
                 issues.append({"skill": name, "message": str(exc)})
         for record in store.state["deployments"]:
             try:
-                item = deployments.status(
+                items = deployments.status(
                     store, record["agent"], record["project_root"], record["skill"]
-                )[0]
-                if item["state"] in ("conflict", "missing"):
-                    issues.append(item)
+                )
+                issues.extend(
+                    item for item in items if item["state"] in ("conflict", "missing")
+                )
             except (Error, OSError) as exc:
                 issues.append({"target": record["target"], "message": str(exc)})
         if any(
@@ -204,7 +219,7 @@ def doctor(store, args):
 def execute(store, args):
     dry_run = getattr(args, "dry_run", False)
     if args.group == "init":
-        return library.initialize(store, dry_run)
+        return library.initialize(store, dry_run, args.agent, args.auto_add_agents)
     if args.group == "doctor":
         return doctor(store, args)
     command = args.command
@@ -259,7 +274,7 @@ def execute(store, args):
             args.name,
             args.agent,
             args.project,
-            getattr(args, "mode", "copy"),
+            getattr(args, "mode", "symlink"),
             args.replace,
             args.yes,
             dry_run,
@@ -366,22 +381,47 @@ def main(argv=None):
                 "Choose a command; interactive mode requires a terminal. See --help.",
             )
             args.group = "tui"
-        if args.group == "tui":
+        interactive_init = (
+            args.group == "init"
+            and not args.dry_run
+            and not args.agent
+            and not args.auto_add_agents
+            and not json_mode
+            and sys.stdin.isatty()
+            and sys.stdout.isatty()
+        )
+        if args.group in ("tui", "setup") or interactive_init:
             require(
                 not json_mode, "INVALID_ARGUMENT", "TUI cannot be combined with --json"
             )
             from .tui import launch
 
-            return launch(store, offline=args.offline)
+            return (
+                launch(store, offline=args.offline, setup_only=True)
+                if args.group == "setup" or interactive_init
+                else launch(store, offline=args.offline)
+            )
         if args.group == "skills" and args.command == "validate":
             data = validate(Path(args.path).expanduser().resolve())
             data.pop("content")
         elif args.group == "init" and args.dry_run and not store.path.exists():
-            data = library.initialize(store, dry_run=True)
+            data = library.initialize(
+                store, dry_run=True, selected=args.agent, auto_add=args.auto_add_agents
+            )
         else:
             with store.locked(
                 bootstrap=args.group == "init", allow_missing=args.group == "doctor"
             ):
+                if (
+                    not getattr(args, "dry_run", False)
+                    and args.group
+                    not in (
+                        "init",
+                        "doctor",
+                    )
+                    and not (args.group == "agents" and args.command != "list")
+                ):
+                    library.auto_discover(store)
                 data = execute(store, args)
                 if store.pending():
                     warnings.append(

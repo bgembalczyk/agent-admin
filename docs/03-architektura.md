@@ -15,7 +15,8 @@ Instalacja docelowa przez `pipx install skills-admin` albo
 | `tui.py` | Interfejs `curses`, nawigacja, formularze i przegląd planu przed użyciem tych samych operacji CLI |
 | `library.py` | Instalowanie, odczyt, aktualizowanie i usuwanie skilli |
 | `sources.py` | Odczyt lokalnych katalogów i repozytoriów przez program Git |
-| `deployments.py` | Wyznaczanie celów, stan, kopiowanie, linkowanie i usuwanie wdrożeń |
+| `deployments.py` | Wyznaczanie celów, stan, linkowanie, konwersja dawnych kopii i usuwanie wdrożeń |
+| `onboarding.py` | Inwentaryzacja, duplikaty i plan jawnego przejęcia istniejących skilli |
 | `storage.py` | Stan JSON, blokada, backup i odzyskiwanie operacji |
 | `validation.py` | Metadane, dozwolone ścieżki i fingerprint katalogu |
 
@@ -100,23 +101,36 @@ Przykład przedstawia strukturę; wartości SHA i hash są skrócone dla czyteln
       "scope": "global",
       "project_root": null,
       "target": "/home/user/.agents/skills/code-review",
-      "mode": "copy",
+      "mode": "symlink",
       "deployed_hash": "sha256:<hex>",
       "deployed_at": "2026-11-01T12:00:00Z"
     }
-  ]
+  ],
+  "settings": {
+    "onboarding_complete": true,
+    "auto_add_agents": false,
+    "excluded_agents": []
+  }
 }
 ```
 
 Źródło lokalne ma postać `{"kind": "local", "path": "/absolute/path/code-review"}`.
 `adopt` zapisuje taki sam typ źródła; nie dodaje rekordu wdrożenia.
 Oryginalny katalog pozostaje obcy, nawet jeśli leży u zarejestrowanego agenta.
-Przejęcie własności katalogu nie jest funkcją MVP: po imporcie użytkownik
-sam przenosi oryginał poza cel, a następnie wykonuje `deploy`.
+`setup` jest osobną operacją przejęcia. Po wyborze konkretnych wystąpień
+kopiuje payload do stagingu centralnej biblioteki i zastępuje oryginalne
+katalogi symlinkami, zachowując backupy. To przeniesienie do centralnego
+zarządzania, bez stałych kopii wdrożeniowych. Nowy skill bez upstream ma
+źródło `{"kind": "managed", "path": "/original/location", "origins": []}`;
+`origins` przechowuje listę przejętych wystąpień, a `path` ślad pochodzenia,
+nie ścieżkę aktualizacji. Istniejący upstream Git jest zachowywany.
 
 Nazwa skilla jest unikalnym kluczem biblioteki i nazwą katalogu docelowego.
 Brak aliasowania i zmiany nazw w MVP. Kombinacja agent + zakres + kanoniczny
-katalog projektu + nazwa skilla jednoznacznie identyfikuje wdrożenie.
+katalog projektu + nazwa skilla + fizyczny cel identyfikuje wdrożenie.
+Rekord przejęty ze starszego lub zagnieżdżonego katalogu ma także `root`.
+Jeden agent może mieć kilka fizycznych wystąpień tej samej wersji skilla;
+każde jest osobnym linkiem. Wspólny fizyczny cel ma jednego właściciela.
 Różne rekordy wskazujące ten sam rzeczywisty cel są konfliktem konfiguracji.
 
 `description` jest snapshotem z importu; `show`, `list` i walidacja odczytują
@@ -156,12 +170,16 @@ Pozostałe ścieżki potwierdzają oficjalne dokumentacje:
 i [Copilot](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills).
 Profil Goose używa zgodnych wstecznie katalogów własnych tego narzędzia,
 aby umożliwić niezależne wdrożenia; aktualny Goose rozpoznaje też `.agents/skills`.
-Profil Antigravity używa wspólnego katalogu dla App/CLI/IDE, bez migracji
-plików z dawnych lokalizacji `.gemini/antigravity*/skills`.
+Profil Antigravity używa wspólnego katalogu dla App/CLI/IDE. Samo dodanie
+profilu nie migruje plików z dawnych lokalizacji `.gemini/antigravity*/skills`;
+kreator może je zinwentaryzować i przejąć po osobnym wyborze użytkownika.
 
-Nowe biblioteki zapisują osiem domyślnych profili. Istniejących bibliotek
-nie zmieniamy przy odczycie: `agents discover` dodaje wyłącznie wykryte,
-brakujące ID, z tą samą blokadą i dziennikiem co inne zmiany metadanych.
+Nowa biblioteka zapisuje wyłącznie profile wybrane w kreatorze lub jawnych
+opcjach `init --agent`. `agents discover` dodaje wykryte, brakujące ID,
+pomijając wykluczenia z kreatora, z tą samą blokadą i dziennikiem co inne
+zmiany metadanych. Jeśli użytkownik włączy `auto_add_agents`, wykrywanie
+odbywa się przy kolejnym poleceniu i odświeżeniu TUI; podglądy dry-run
+nie uruchamiają tego zapisu. Automatyczne dodanie agenta nie przejmuje skilli.
 TUI udostępnia tę operację pod `A`, z podglądem i potwierdzeniem.
 Wykrywanie używa PATH, określonych katalogów konfiguracji, znanych nazw
 aplikacji macOS i katalogu rozszerzeń VS Code dla Copilota. Nie czyta treści
@@ -170,7 +188,31 @@ nieznanych rejestrowi, a pozostawione pliki mogą dać wynik pozytywny.
 
 Wspólna ścieżka nie oznacza osobnego wdrożenia na każdego agenta.
 Jednym fizycznym katalogiem zarządza jeden rekord; w pozostałych zakresach
-status wskazuje `managed_by`. Ponowne przejęcie takiego celu jest konfliktem.
+status wskazuje `shared` i `managed_by`; deploy jest wtedy no-op.
+Usunięcie wymaga wskazania właściciela.
+
+## Pierwszy start i przejęcie skilli
+
+Brak `settings.onboarding_complete` w istniejącym stanie oznacza, że nowy
+TUI zaproponuje kreator. Odczyt starych danych i headless CLI pozostają możliwe.
+Kreator prezentuje wykryte oraz skonfigurowane agenty, pyta o auto-add,
+następnie skanuje globalne katalogi wybranych agentów, znane lokalizacje
+kompatybilności i podkatalogi. Ukryte katalogi systemowe i pluginy poza tymi
+rootami są pomijane. Bez pozytywnej walidacji wystąpienie nie jest przejmowane.
+
+Każde fizyczne wystąpienie to osobny wybór. Rooty będące aliasami tego samego
+katalogu dają jedną pozycję z wieloma czytającymi agentami. Duplikat oznacza
+tę samą nazwę i hash pełnego payloadu. Różne wersje tej samej nazwy są
+oznaczone; do centralnej nazwy można wybrać jedną wersję. Wybranie innej
+treści niż już istniejąca biblioteka jest blokowane. Reszta zostaje nietknięta.
+
+Plan jest ponownie sprawdzany pod blokadą po zatwierdzeniu. Zapis ustawień,
+centralnych payloadów i linków stanowi jedną odwracalną operację dziennika.
+Anulowanie dowolnego etapu przed finalnym zatwierdzeniem nie zmienia danych.
+Agentów z istniejącymi wdrożeniami nie można wykluczyć bez wcześniejszego
+undeploy. Wykluczone ID nie wracają przez auto-add; nowe skille nigdy nie są
+przejmowane automatycznie. Ustawienia są dodatkiem do schematu v1,
+a odzyskiwanie nadal czyta dawne dzienniki z jednym celem.
 
 ## Odczyt źródła i walidacja
 
@@ -228,6 +270,7 @@ Hash bieżącej biblioteki i celu wyliczamy podczas kontroli, a nie ufamy mtime.
 | --- | --- |
 | `absent` | Nie ma rekordu ani celu dla wybranego skilla. |
 | `managed` | Rekord i cel istnieją; kopia odpowiada `deployed_hash` i bibliotece lub link prowadzi do biblioteki. |
+| `shared` | Link do biblioteki jest prawidłowy, a fizycznym celem zarządza rekord innego wybranego agenta. |
 | `outdated` | Kopia odpowiada `deployed_hash`, ale biblioteka ma inną zawartość. |
 | `modified` | Zarządzana kopia różni się od `deployed_hash`, także gdy biblioteka też się zmieniła. |
 | `missing` | Jest rekord, ale nie ma celu; dla linków rozróżniamy sam link od jego referenta. |
@@ -252,8 +295,9 @@ korzystają z tej blokady, żeby nie oglądać częściowej mutacji.
 2. Po uzyskaniu blokady ponownie sprawdzić stan źródła, biblioteki i celu.
 3. Zapisać dziennik z planem, stanem sprzed operacji, ścieżkami i hashami.
    Dziennik musi być trwale zapisany przed pierwszą modyfikacją.
-4. Przygotować nowe pliki obok celu, na tym samym systemie plików;
-   przenieść stary cel do backupu obok celu i podmienić katalog.
+4. Przygotować wszystkie payloady i symlinki obok ich celów, przed pierwszą
+   podmianą. Następnie przenosić stare cele do backupów obok nich i aktywować
+   nowe wersje. Dziennik obejmuje dowolną liczbę rozłącznych celów.
 5. Zapisać nowy `state.json` przez plik tymczasowy, flush, fsync i `os.replace`.
 6. Oznaczyć dziennik jako ukończony; zachować backupy odrzuconych zmian
    w `backups/<id>` przed posprzątaniem backupów tymczasowych.
@@ -268,6 +312,7 @@ Po błędzie próbujemy wycofać operację. Po awarii zasilania lub wymuszonym
 zakończeniu procesu niedokończony dziennik blokuje kolejne mutacje.
 Odczyt diagnostyczny jest dostępny. `doctor --recover --yes` pod blokadą
 przywraca stan sprzed operacji, również gdy nowy JSON został już zapisany.
+Najpierw weryfikuje wszystkie cele i backupy, zanim zacznie odtwarzać którykolwiek.
 Jeśli użytkownik zmienił pliki po awarii, recovery odmawia ich nadpisania
 i wskazuje ścieżki oraz zachowane backupy do ręcznego rozstrzygnięcia.
 Powtórzenie recovery po sukcesie jest no-op.

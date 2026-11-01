@@ -78,6 +78,12 @@ def source_spec(source, subdir=None, ref=None):
 @contextmanager
 def read_source(spec, offline=False, library=None, updating=False):
     """Yield an immutable staging snapshot and resolved source metadata."""
+    require(
+        spec["kind"] in ("local", "git"),
+        "NO_UPSTREAM",
+        "This skill is centrally managed; edit its library files directly",
+        3,
+    )
     with tempfile.TemporaryDirectory(prefix="skills-admin-") as temporary:
         base = Path(temporary)
         resolved = dict(spec)

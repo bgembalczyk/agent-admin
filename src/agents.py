@@ -91,6 +91,30 @@ def defaults():
     }
 
 
+COMPATIBLE_ROOTS = {
+    "codex": (".codex/skills",),
+    "antigravity": (
+        ".gemini/antigravity/skills",
+        ".gemini/antigravity/global_skills",
+        ".gemini/antigravity-cli/skills",
+        ".gemini/skills",
+    ),
+    "opencode": (".claude/skills", ".agents/skills"),
+    "gemini-cli": (".agents/skills",),
+    "cursor": (".agents/skills", ".claude/skills", ".codex/skills"),
+    "goose": (".agents/skills", ".claude/skills", ".config/agents/skills"),
+    "github-copilot": (".claude/skills", ".agents/skills"),
+}
+
+
+def skill_roots(name, config):
+    roots = [Path(config["global_path"])]
+    profile = PROFILES.get(name)
+    if profile and roots[0] == Path.home() / profile["global"]:
+        roots.extend(Path.home() / path for path in COMPATIBLE_ROOTS.get(name, ()))
+    return list(dict.fromkeys(path.resolve() for path in roots))
+
+
 def evidence(name):
     """Presence is a detection hint, never proof of an agent version or activation."""
     profile = PROFILES.get(name)

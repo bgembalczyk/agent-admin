@@ -10,7 +10,6 @@ import unittest
 from unittest.mock import patch
 
 from skills_admin import agents, cli, deployments, library
-from skills_admin.errors import Error
 from skills_admin.storage import Store
 
 
@@ -25,7 +24,7 @@ class AgentTest(unittest.TestCase):
         self.enterContext(patch("skills_admin.agents.shutil.which", return_value=None))
         self.store = Store(self.base / "library")
         with self.store.locked(bootstrap=True):
-            library.initialize(self.store)
+            library.initialize(self.store, selected=tuple(agents.PROFILES))
         self.source = self.base / "code-review"
         self.source.mkdir()
         (self.source / "SKILL.md").write_text(
@@ -179,18 +178,11 @@ class AgentTest(unittest.TestCase):
             )[0]
             self.assertEqual(item["managed_by"][0]["agent"], "codex")
             before = self.store.path.read_bytes()
-            with self.assertRaises(Error) as context:
-                deployments.deploy(
-                    self.store,
-                    "deploy",
-                    "code-review",
-                    "antigravity",
-                    project=str(project),
-                )
-            self.assertEqual(context.exception.code, "TARGET_CONFLICT")
-            self.assertEqual(
-                context.exception.details["managed_by"][0]["agent"], "codex"
+            result = deployments.deploy(
+                self.store, "deploy", "code-review", "antigravity", project=str(project)
             )
+            self.assertFalse(result["changed"])
+            self.assertEqual(item["state"], "shared")
             self.assertEqual(self.store.path.read_bytes(), before)
 
     def test_discover_cli_json_uses_mutation_contract(self):

@@ -39,7 +39,8 @@ i jawne odrzucenie zmian wymagają `--yes`; `--dry-run` nie wymaga tego flagu.
 
 | Polecenie | Zachowanie |
 | --- | --- |
-| `init` | Tworzy katalog danych i domyślny rejestr agentów; powtórzenie jest no-op. |
+| `setup` | Interaktywny wybór agentów, auto-add i istniejących skilli do przejęcia; wymaga terminala. |
+| `init [--agent ID ...] [--auto-add-agents]` | W terminalu bez opcji uruchamia kreator. W trybie nieinteraktywnym zapisuje tylko jawnie wskazane profile; bez `--agent` rejestr jest pusty. Powtórzenie jest no-op. |
 | `agents list` | Pokazuje ID, ścieżki, wykrycie narzędzia i istnienie katalogu skilli; JSON zawiera dowody wykrycia. |
 | `agents discover [--dry-run]` | Dodaje brakujące wykryte profile wbudowane. Zachowuje istniejące wpisy, ścieżki i wdrożenia; nie tworzy katalogów agentów. |
 | `agents add ID --global-path PATH [--project-path RELPATH]` | Rejestruje własnego agenta. ID musi być unikalne. |
@@ -54,7 +55,7 @@ nie tworzy jego katalogów i nie wdraża skilli.
 ## Instalacja i inspekcja
 
 ```bash
-skills-admin init
+skills-admin init --agent codex
 skills-admin skills install ./my-skill
 skills-admin skills install https://github.com/example/agent-skills.git --path skills/code-review --ref main
 skills-admin skills list --query review
@@ -98,17 +99,22 @@ skills-admin skills undeploy code-review --agent codex --global --yes
 Projekt musi istnieć; jego katalog skilli może zostać utworzony przy wdrożeniu.
 Nie ma niejawnego wykrywania repozytorium ani wyboru wszystkich agentów.
 
-`deploy NAME [--mode copy|symlink]` domyślnie używa `copy`.
-Zmiana trybu istniejącego wdrożenia wymaga najpierw `undeploy`.
-Powtórzenie identycznego wdrożenia jest no-op. Niezmieniona zarządzana
-kopia starszej wersji zostaje odświeżona. Zmieniona kopia wymaga
-`--replace --yes`, a jej dotychczasowa zawartość trafia do backupu.
-Obcy katalog daje `TARGET_CONFLICT`, także z `--replace`.
+`deploy NAME [--mode symlink]` tworzy wyłącznie symlink. `--mode copy`
+jest błędem argumentów. Powtórzenie identycznego wdrożenia jest no-op.
+Stara zarządzana kopia zostaje zamieniona na symlink z zachowaniem backupu;
+zmieniona kopia wymaga `--replace --yes`. Obcy katalog daje `TARGET_CONFLICT`,
+także z `--replace`; jego przejęcie następuje wyłącznie przez kreator `setup`.
+Wspólny prawidłowy link należący do innego agenta daje `shared` i no-op
+przy deploy, a usuwanie wymaga wskazania jego właściciela.
 
 `undeploy NAME` usuwa wyłącznie zarządzane wdrożenie. Zmieniona kopia wymaga
 `--replace --yes` i backupu. Podmieniony symlink jest konfliktem.
 Brak plików z istniejącym rekordem pozwala usunąć sam rekord.
 Brak zarówno rekordu, jak i plików jest no-op; obce pliki pozostają konfliktem.
+Jeśli kreator przejął kilka zgodnych lokalizacji dla tego samego agenta
+i skilla, `undeploy` obejmuje wszystkie ich rekordy w danym zakresie;
+podgląd wymienia każdy cel osobno. Status pokazuje także przejęte katalogi
+zagnieżdżone i starsze lokalizacje.
 
 `skills status [NAME] --agent ID (--global | --project PATH)` porównuje
 rejestr i katalog docelowy. Bez `NAME` pokazuje także obce skille.
@@ -136,6 +142,8 @@ skills-admin skills deploy code-review --agent codex --global
 - Zmiana nazwy w metadanych źródła daje konflikt i wymaga osobnej instalacji.
 - Udana aktualizacja zmienia bibliotekę; raport wskazuje kopie do odświeżenia
   i symlinki, których zawartość właśnie się zmieniła.
+- Dla źródła `managed`, utworzonego przez kreator bez zewnętrznego upstream,
+  check/update/diff upstream zwracają `NO_UPSTREAM` (exit 3).
 - Różnice plików tekstowych mają postać unified diff; binarne, dodane
   i usunięte pliki są wymienione bez zrzutu zawartości binarnej.
 

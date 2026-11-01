@@ -55,21 +55,23 @@ def context(store, agent, project=None):
     }, root.resolve()
 
 
-def record_for(store, key, name):
+def record_for(store, key, name, target=None):
     return next(
         (
             d
             for d in store.state["deployments"]
-            if d["skill"] == name and all(d.get(k) == v for k, v in key.items())
+            if d["skill"] == name
+            and all(d.get(k) == v for k, v in key.items())
+            and (target is None or d["target"] == str(target))
         ),
         None,
     )
 
 
-def status_one(store, key, root, name):
+def status_one(store, key, root, name, target=None):
     require(valid_name(name), "INVALID_ARGUMENT", "Invalid skill name")
-    target = root / name
-    record = record_for(store, key, name)
+    target = Path(target) if target is not None else root / name
+    record = record_for(store, key, name, target)
     library_path = store.skills / name
     data = {
         "name": name,
@@ -96,9 +98,18 @@ def status_one(store, key, root, name):
             )
         except (Error, OSError) as exc:
             data["library_error"] = str(exc)
-    if record is None:
+    if (
+        record is None
+        and data["managed_by"]
+        and target.is_symlink()
+        and target.resolve() == library_path
+        and library_hash
+    ):
+        state = "shared"
+        data["mode"] = "symlink"
+    elif record is None:
         state = "unmanaged" if target.exists() or target.is_symlink() else "absent"
-    elif record["target"] != str(target):
+    elif record["target"] != str(target) or target.parent.resolve() != target.parent:
         state = "conflict"
     elif not target.exists() and not target.is_symlink():
         state = "missing"
@@ -146,7 +157,17 @@ def status(store, agent, project=None, name=None):
             for p in root.iterdir()
             if not p.name.startswith(".") and valid_name(p.name)
         )
-    return [status_one(store, key, root, n) for n in sorted(names)]
+    rows = [status_one(store, key, root, n) for n in sorted(names)]
+    included = {row["target"] for row in rows}
+    for record in store.state["deployments"]:
+        if (
+            all(record.get(k) == v for k, v in key.items())
+            and (name is None or record["skill"] == name)
+            and record["target"] not in included
+        ):
+            rows.append(status_one(store, key, root, record["skill"], record["target"]))
+            included.add(record["target"])
+    return sorted(rows, key=lambda row: (row["name"], row["target"]))
 
 
 def deploy(
@@ -155,7 +176,7 @@ def deploy(
     name,
     agent,
     project=None,
-    mode="copy",
+    mode="symlink",
     replace=False,
     yes=False,
     dry_run=False,
@@ -163,8 +184,72 @@ def deploy(
     key, root = context(store, agent, project)
     require(valid_name(name), "INVALID_ARGUMENT", "Invalid skill name")
     target = root / name
+    if command == "undeploy":
+        confirmation(yes, dry_run)
+        records = [
+            record
+            for record in store.state["deployments"]
+            if record["skill"] == name
+            and all(record.get(k) == v for k, v in key.items())
+        ]
+        if not records:
+            item = status_one(store, key, root, name)
+            require(
+                item["state"] == "absent",
+                "TARGET_CONFLICT",
+                "This target belongs to another owner or is unmanaged",
+                4,
+                path=str(target),
+                managed_by=item["managed_by"],
+            )
+            return result(dry_run=dry_run, skill=name)
+        for record in records:
+            item = status_one(store, key, root, name, record["target"])
+            require(
+                item["state"] not in ("conflict", "unmanaged"),
+                "TARGET_CONFLICT",
+                "Managed target was replaced",
+                4,
+                path=record["target"],
+            )
+            if item["state"] == "modified":
+                require(
+                    replace,
+                    "LOCAL_CHANGES",
+                    "Deployment has local changes; use --replace --yes",
+                    4,
+                    path=record["target"],
+                )
+        state = deepcopy(store.state)
+        state["deployments"] = [
+            record for record in state["deployments"] if record not in records
+        ]
+        actions = [
+            action("undeploy", record["target"], "remove managed deployment")
+            for record in records
+        ]
+        backups = (
+            store.commit_batch(
+                state, [{"target": record["target"]} for record in records]
+            )
+            if not dry_run
+            else []
+        )
+        return result(
+            actions,
+            dry_run,
+            skill=name,
+            backup=backups[0] if backups else None,
+            backups=backups,
+        )
+    require(
+        mode == "symlink",
+        "INVALID_ARGUMENT",
+        "Deployments must use symlinks; copies are no longer supported",
+    )
+    info = skill_info(store, name)
     item = status_one(store, key, root, name)
-    previous = record_for(store, key, name)
+    previous = record_for(store, key, name, target)
     require(
         item["state"] not in ("unmanaged", "conflict"),
         "TARGET_CONFLICT",
@@ -173,18 +258,22 @@ def deploy(
         path=str(target),
         managed_by=item["managed_by"],
     )
+    if item["state"] == "shared" or (
+        item["state"] == "managed" and previous["mode"] == "symlink"
+    ):
+        return result(dry_run=dry_run, skill=name)
     collision = next(
         (
-            d
-            for d in store.state["deployments"]
-            if d["target"] == str(target) and d is not previous
+            record
+            for record in store.state["deployments"]
+            if record["target"] == str(target) and record is not previous
         ),
         None,
     )
     require(
         collision is None,
         "TARGET_CONFLICT",
-        "Another agent or scope already manages this target",
+        "Another agent or scope manages this target",
         4,
         path=str(target),
     )
@@ -197,27 +286,16 @@ def deploy(
             path=str(target),
         )
         confirmation(yes, dry_run)
-    if command == "undeploy":
-        confirmation(yes, dry_run)
-        if not previous:
-            return result(dry_run=dry_run, skill=name)
-        state = deepcopy(store.state)
-        state["deployments"].remove(previous)
-        actions = [action("undeploy", target, "remove managed deployment")]
-        backup = store.commit(state, target=target) if not dry_run else None
-        return result(actions, dry_run, skill=name, backup=backup)
-    info = skill_info(store, name)
-    require(
-        not previous or previous["mode"] == mode,
-        "TARGET_CONFLICT",
-        "Undeploy before changing deployment mode",
-        4,
-    )
-    if item["state"] == "managed":
-        return result(dry_run=dry_run, skill=name)
     source = store.skills / name
     disjoint(source, target)
-    actions = [action("deploy", target, f"deploy skill using {mode}")]
+    actions = [
+        action(
+            "deploy",
+            target,
+            "link skill to central library"
+            + ("; preserve the old copy in backup" if previous else ""),
+        )
+    ]
     backup = None
     if not dry_run:
         state = deepcopy(store.state)
@@ -228,17 +306,12 @@ def deploy(
                 "skill": name,
                 **key,
                 "target": str(target),
-                "mode": mode,
+                "mode": "symlink",
                 "deployed_hash": info["hash"],
                 "deployed_at": now(),
             }
         )
-        backup = store.commit(
-            state,
-            target=target,
-            source=source if mode == "copy" else None,
-            link=source if mode == "symlink" else None,
-        )
+        backup = store.commit(state, target=target, link=source)
     return result(
-        actions, dry_run, skill=name, target=str(target), mode=mode, backup=backup
+        actions, dry_run, skill=name, target=str(target), mode="symlink", backup=backup
     )

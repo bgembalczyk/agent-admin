@@ -78,6 +78,21 @@ class CLITest(unittest.TestCase):
     def install(self):
         return self.cli("skills", "install", self.source)
 
+    def legacy_deploy(self):
+        """Model an old installed copy; new deployments may only create links."""
+        import shutil
+        from skills_admin.storage import Store
+
+        self.deploy()
+        target = self.agent / "code-review"
+        target.unlink()
+        shutil.copytree(self.home / "skills/code-review", target)
+        store = Store(self.home)
+        with store.locked():
+            state = json.loads(json.dumps(store.state))
+            state["deployments"][0]["mode"] = "copy"
+            store.commit(state)
+
     def deploy(self, *extra, code=0):
         return self.cli(
             "skills",
@@ -117,6 +132,17 @@ class CLITest(unittest.TestCase):
         self.assertEqual(
             self.cli("skills", "install", self.source, code=4)["code"], "NAME_CONFLICT"
         )
+
+    def test_only_explicit_agents_and_live_symlinks(self):
+        self.install()
+        self.deploy()
+        self.assertTrue((self.agent / "code-review").is_symlink())
+        self.deploy("--mode", "copy", code=2)
+        self.home = self.base / "explicit-library"
+        self.cli("init", "--agent", "codex", "--agent", "opencode")
+        state = json.loads((self.home / "state.json").read_text())
+        self.assertEqual(set(state["agents"]), {"codex", "opencode"})
+        self.assertFalse(state["settings"]["auto_add_agents"])
 
     def test_validation_and_unsafe_sources(self):
         good = (self.source / "SKILL.md").read_text()
@@ -186,7 +212,7 @@ class CLITest(unittest.TestCase):
 
     def test_local_changes_backup_and_update(self):
         self.install()
-        self.deploy()
+        self.legacy_deploy()
         target = self.agent / "code-review"
         (target / "manual.txt").write_text("keep me")
         self.assertEqual(
@@ -197,6 +223,7 @@ class CLITest(unittest.TestCase):
         self.deploy("--replace", code=2)
         data = self.deploy("--replace", "--yes")
         self.assertEqual((Path(data["backup"]) / "manual.txt").read_text(), "keep me")
+        self.legacy_deploy()
         (self.source / "new.txt").write_text("upstream")
         self.assertTrue(self.cli("skills", "check", "code-review")["update_available"])
         self.assertEqual(
@@ -394,8 +421,16 @@ class CLITest(unittest.TestCase):
         self.install()
         self.deploy()
         self.cli("agents", "add", "alias", "--global-path", self.agent)
-        self.cli(
-            "skills", "deploy", "code-review", "--agent", "alias", "--global", code=4
+        self.assertFalse(
+            self.cli("skills", "deploy", "code-review", "--agent", "alias", "--global")[
+                "changed"
+            ]
+        )
+        self.assertEqual(
+            self.cli("skills", "status", "code-review", "--agent", "alias", "--global")[
+                0
+            ]["state"],
+            "shared",
         )
 
     def test_limits_and_symlink_permission_failure(self):
@@ -432,7 +467,7 @@ class CLITest(unittest.TestCase):
         self.install()
         self.agent.mkdir(mode=0o500)
         try:
-            self.assertEqual(self.deploy(code=5)["code"], "PERMISSION_DENIED")
+            self.assertEqual(self.deploy(code=5)["code"], "SYMLINK_UNAVAILABLE")
             self.assertEqual(list(self.agent.iterdir()), [])
         finally:
             self.agent.chmod(0o700)
@@ -440,7 +475,7 @@ class CLITest(unittest.TestCase):
 
     def test_binary_and_text_diffs(self):
         self.install()
-        self.deploy()
+        self.legacy_deploy()
         (self.agent / "code-review/SKILL.md").write_text(
             (self.source / "SKILL.md").read_text() + "Edited.\n"
         )
@@ -523,7 +558,7 @@ class CLITest(unittest.TestCase):
 
     def test_recovery_after_process_death(self):
         self.install()
-        self.deploy()
+        self.legacy_deploy()
         (self.source / "new.txt").write_text("new")
         self.cli("skills", "update", "code-review")
         baseline = (self.home / "state.json").read_bytes()
@@ -543,6 +578,8 @@ class CLITest(unittest.TestCase):
         self.install()
         self.crash("after_target")
         target = self.agent / "code-review"
+        target.unlink()
+        target.mkdir()
         (target / "after-crash.txt").write_text("preserve")
         self.cli("doctor", "--recover", "--yes", code=4)
         self.assertEqual((target / "after-crash.txt").read_text(), "preserve")

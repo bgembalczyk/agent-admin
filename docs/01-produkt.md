@@ -28,7 +28,7 @@ wdrożenia tych możliwości w CLI.
 | Obszar | Wersja CLI |
 | --- | --- |
 | Biblioteka, lokalne źródła i Git | MVP |
-| Wdrażanie globalne i projektowe, kopie i symlinki | MVP |
+| Wdrażanie globalne i projektowe przez symlinki | MVP |
 | Podgląd, różnice, wykrywanie aktualizacji | MVP |
 | Dowolne katalogi agentów | MVP |
 | Interaktywna lista, podgląd i operacje z potwierdzeniem w TUI | MVP |
@@ -46,7 +46,7 @@ wdrożenia tych możliwości w CLI.
 | F-03 | Lista, filtrowanie tekstowe, metadane i podgląd `SKILL.md`. |
 | F-04 | Walidacja metadanych i bezpiecznej struktury plików przed zapisem. |
 | F-05 | Wdrażanie i usuwanie wdrożeń do jawnie wybranego agenta oraz zakresu. |
-| F-06 | Obsługa kopii i symlinków oraz idempotentnych powtórzeń polecenia. |
+| F-06 | Wdrażanie wyłącznie przez symlinki, odczyt starych kopii i ich bezpieczna konwersja. |
 | F-07 | Stan rzeczywistych plików: także obcych, zmienionych i brakujących. |
 | F-08 | Różnice biblioteka–źródło i biblioteka–wdrożenie. |
 | F-09 | Sprawdzenie i aktualizacja źródła z ochroną lokalnych zmian. |
@@ -55,6 +55,7 @@ wdrożenia tych możliwości w CLI.
 | F-12 | Blokada równoległych zapisów, odzyskanie przerwanej operacji i diagnostyka. |
 | F-13 | TUI w terminalu, obok nieinteraktywnych komend i JSON, korzystające z tych samych operacji. |
 | F-14 | Profile Codex, Claude Code, Antigravity, OpenCode, Gemini CLI, Cursor, Goose i GitHub Copilot oraz wykrywanie bez nadpisywania istniejącej konfiguracji. |
+| F-15 | Pierwszy start wybiera agenty i politykę auto-add, następnie konkretne wystąpienia skilli, pokazując duplikaty oraz konflikty wersji. |
 
 ## Zasady użytkowe
 
@@ -63,7 +64,7 @@ wdrożenia tych możliwości w CLI.
 - Obecność katalogu agenta nie jest dowodem instalacji jego programu.
 - Nie uruchamiamy instrukcji, skryptów, hooków ani instalatorów dostarczonych w skillu.
 - Obcy katalog nigdy nie jest nadpisywany ani usuwany przez wdrożenie.
-- Aktualizacja biblioteki nie odświeża automatycznie kopii u agentów.
+- Nowe wdrożenia nie są kopiami; linki od razu udostępniają zmiany biblioteki.
 - Symlink daje agentowi dostęp do aktualnej biblioteki, także po jej zmianie.
 - Nie deklarujemy, że agent już przeładował skill. Raportujemy stan plików;
   wymagane odświeżenie zależy od agenta.

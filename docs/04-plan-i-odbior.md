@@ -10,7 +10,7 @@ nigdy z prawdziwych skilli użytkownika.
 | --- | --- | --- |
 | 1. Pakiet i odczyt | Entry point, `init`, `agents list`, JSON, walidacja i odczyt stanu | CLI działa po instalacji w czystym środowisku Python 3.12. |
 | 2. Biblioteka lokalna | `install`, `list`, `show`, `adopt`, `remove`, hash i bezpieczny zapis | Pełny cykl lokalnego skilla oraz odmowa kolizji i niepoprawnego wejścia. |
-| 3. Wdrożenia | Agenci, global/projekt, copy/symlink, status, diff i undeploy | Cykl wdrożenia w obu zakresach z ochroną ręcznych zmian. |
+| 3. Wdrożenia | Agenci, global/projekt, symlinki, status, diff i undeploy | Cykl wdrożenia w obu zakresach z ochroną ręcznych zmian i obsługą dawnych kopii. |
 | 4. Źródła Git | Ref, ścieżka, check, diff, update oraz ponowny import lokalny | Aktualizacja z lokalnego testowego remote bez dostępu do GitHub. |
 | 5. Odporność i wydanie | Recovery, konkurencja procesów, pomoc i instrukcja instalacji | Przechodzą kryteria poniżej na macOS i Linux. |
 
@@ -28,13 +28,13 @@ do końca implementacji.
 | A-04 | Pusty opis, błędna nazwa, brak frontmatter lub zduplikowany klucz YAML | Błąd walidacji; brak częściowego wpisu i plików. | F-04 |
 | A-05 | Lista z filtrem, show z treścią, brakująca nazwa | Stabilne sortowanie, poprawna treść i metadane; brak zasobu daje exit 3. | F-03 |
 | A-06 | Instalacja ze wskazanej ścieżki i gałęzi Git | Zaimportowany wyłącznie skill; zapisany pełny SHA oraz śledzony ref. | F-02 |
-| A-07 | Deploy kopii globalnie i do projektu ze spacjami w ścieżce | Poprawne cele i dwa niezależne rekordy; powtórzenie jest no-op. | F-05, F-06 |
+| A-07 | Deploy globalnie i do projektu ze spacjami w ścieżce | Powstają symlinki; powtórzenie jest no-op. `--mode copy` daje exit 2. | F-05, F-06 |
 | A-08 | Deploy symlinka i zmiana biblioteki | Link wskazuje bibliotekę; agent widzi nowe pliki bez ponownego kopiowania. | F-06 |
 | A-09 | Brak możliwości utworzenia symlinka | Exit 5, brak automatycznej kopii i brak fałszywego rekordu wdrożenia. | F-06 |
 | A-10 | Obcy cel, następnie deploy z `--replace --yes` | Konflikt, oryginał identyczny bajtowo. | F-05, F-07 |
 | A-11 | Edycja zarządzanej kopii, status i ponowny deploy | `modified`, odmowa; dopiero `--replace --yes` zapisuje backup i podmienia. | F-07 |
 | A-12 | Usunięty cel, obcy skill i link skierowany gdzie indziej | Status odpowiednio `missing`, `unmanaged`, `conflict`; bez napraw i przejęć. | F-07 |
-| A-13 | Aktualizacja biblioteki przy niezmienionej wdrożonej kopii | Status `outdated`; deploy odświeża kopię bez flagi zastępowania. | F-06, F-09 |
+| A-13 | Aktualizacja biblioteki przy starej niezmienionej kopii | Status `outdated`; deploy konwertuje kopię do symlinka z backupem. | F-06, F-09 |
 | A-14 | Nowy commit zmienia skill; check, diff, update | Check bez zapisu, diff z plikami, update tylko biblioteki; kopie niezmienione. | F-08, F-09 |
 | A-15 | Nowy commit zmienia inny katalog, a wskazany skill pozostaje ten sam | Check nie zgłasza aktualizacji treści tego skilla. | F-09 |
 | A-16 | Ręczna edycja biblioteki przed update | Odmowa; `--discard-local --yes` zachowuje backup i importuje źródło. | F-09 |
@@ -56,7 +56,11 @@ do końca implementacji.
 | A-32 | Ręcznie zmieniony cel i operacja TUI | Ten sam konflikt co w CLI; brak obejścia ochrony danych. | F-13 |
 | A-33 | Wdrożenie każdego wbudowanego profilu globalnie i projektowo | Poprawne katalogi, stan `managed` oraz bezpieczne usunięcie wdrożenia. | F-14 |
 | A-34 | Wykrywanie, podgląd i dwukrotne `agents discover` przy własnych ścieżkach | Dodane tylko brakujące wykryte ID, bez zmian konfiguracji i katalogów agentów; powtórzenie no-op. | F-14 |
-| A-35 | Wspólny cel Codex i Antigravity w jednym projekcie | Status wskazuje właściciela; próba drugiego przejęcia odmawia i zachowuje pliki. | F-14 |
+| A-35 | Wspólny cel Codex i Antigravity w jednym projekcie | Status `shared` wskazuje właściciela; ponowny deploy nic nie zmienia. | F-14 |
+| A-36 | Pierwszy start w terminalu i anulowanie każdego kroku | Wybór agentów, auto-add, przegląd skilli i finalny plan; anulowanie nie zmienia plików ani ustawień. | F-15 |
+| A-37 | Dwie identyczne instancje i jedna odmienna wersja tej samej nazwy | Widać duplikaty i konflikt; przejęte wybrane kopie stają się linkami do jednego payloadu, pominięte pozostają bez zmian. | F-15 |
+| A-38 | Auto-add wyłączone/włączone i świadomie wykluczony agent | Tylko włączona polityka dodaje nowe ID; wykluczenia pozostają, istniejące skille nowego agenta nie są przejmowane. | F-15 |
+| A-39 | Zabicie procesu po przygotowaniu, podmianach i zapisie stanu migracji | Recovery przywraca wszystkie oryginały i ustawienia; edycja jednego celu blokuje rollback przed zmianą pozostałych. | F-12, F-15 |
 
 Weryfikacja przerwań używa kontrolowanego zatrzymania procesu w punktach
 zapisu. Sama symulacja wyjątku nie wystarcza do dowodu odzyskania po awarii.
@@ -66,7 +70,7 @@ publicznego kontraktu źródeł CLI.
 
 ## Warunki wydania 0.1
 
-- F-01–F-14 mają pokrycie w scenariuszach i przechodzą w izolowanym środowisku.
+- F-01–F-15 mają pokrycie w scenariuszach i przechodzą w izolowanym środowisku.
 - Dokumentacja `--help` zgadza się z kontraktem CLI, przykładami i JSON.
 - Żadna komenda nie wymaga uruchomionej aplikacji desktopowej ani Node.js.
 - Instalacja pakietu tworzy działające polecenie `skills-admin`.
