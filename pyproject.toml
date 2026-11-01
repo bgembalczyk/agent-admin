@@ -14,5 +14,6 @@ classifiers = ["Operating System :: MacOS", "Operating System :: POSIX :: Linux"
 [project.scripts]
 skills-admin = "skills_admin.cli:main"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+packages = ["skills_admin"]
+package-dir = {skills_admin = "src"}

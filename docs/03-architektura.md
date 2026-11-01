@@ -3,7 +3,8 @@
 ## Organizacja programu
 
 Jedna aplikacja konsolowa, bez procesów w tle. Python 3.12+ i układ
-`src/skills_admin`. Entry point pakietu: `skills-admin = skills_admin.cli:main`.
+`src/` z modułami bezpośrednio w tym katalogu. Setuptools mapuje `src/`
+na pakiet `skills_admin`. Entry point: `skills-admin = skills_admin.cli:main`.
 Instalacja docelowa przez `pipx install skills-admin` albo
 `uv tool install skills-admin`, po publikacji pakietu i sprawdzeniu dostępności nazwy.
 
