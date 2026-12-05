@@ -73,7 +73,7 @@ publicznego kontraktu źródeł CLI.
 - F-01–F-15 mają pokrycie w scenariuszach i przechodzą w izolowanym środowisku.
 - Dokumentacja `--help` zgadza się z kontraktem CLI, przykładami i JSON.
 - Żadna komenda nie wymaga uruchomionej aplikacji desktopowej ani Node.js.
-- Instalacja pakietu tworzy działające polecenie `skills-admin`.
+- Instalacja pakietu tworzy działające polecenie `agent-admin`.
 - Testy lokalne działają bez sieci; test sieciowy Git jest osobnym smoke testem.
 - Zapis, recovery, uprawnienia plików i symlinki są sprawdzone na macOS i Linux;
   testy obejmują odmowę dostępu oraz kolizje nazw na systemie plików

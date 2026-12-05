@@ -1,6 +1,6 @@
 # Kontrakt CLI
 
-Interfejs wersji 0.1. Polecenie: `skills-admin`.
+Interfejs wersji 0.1. Polecenie: `agent-admin`.
 Nazwy poleceń i komunikaty programu są po angielsku; dokumentacja po polsku.
 
 ## Wspólne reguły
@@ -8,10 +8,10 @@ Nazwy poleceń i komunikaty programu są po angielsku; dokumentacja po polsku.
 Opcje globalne występują przed podkomendą:
 
 ```text
-skills-admin [--home PATH] [--json] [--offline] COMMAND ...
-skills-admin --help
-skills-admin --version
-skills-admin [--home PATH] [--offline] tui
+agent-admin [--home PATH] [--json] [--offline] COMMAND ...
+agent-admin --help
+agent-admin --version
+agent-admin [--home PATH] [--offline] tui
 ```
 
 Bez podkomendy, z terminalem na stdin i stdout i bez `--json`, program
@@ -22,7 +22,7 @@ poprzedzona planem `--dry-run` i potwierdzeniem `y`; nie trzyma blokady
 biblioteki podczas oczekiwania na decyzję użytkownika.
 
 `--home` wybiera cały katalog danych. Kolejność: opcja CLI,
-`SKILLS_ADMIN_HOME`, `~/.skills-admin`. Względna ścieżka jest liczona od CWD.
+`AGENT_ADMIN_HOME`, `~/.agent-admin`. Względna ścieżka jest liczona od CWD.
 Inicjalizacja jest jawna; inne komendy wymagają istniejącej biblioteki.
 `--help` i `--version` działają bez inicjalizacji.
 
@@ -55,13 +55,13 @@ nie tworzy jego katalogów i nie wdraża skilli.
 ## Instalacja i inspekcja
 
 ```bash
-skills-admin init --agent codex
-skills-admin skills install ./my-skill
-skills-admin skills install https://github.com/example/agent-skills.git --path skills/code-review --ref main
-skills-admin skills list --query review
-skills-admin skills show code-review
-skills-admin skills show code-review --content
-skills-admin skills validate ./my-skill
+agent-admin init --agent codex
+agent-admin skills install ./my-skill
+agent-admin skills install https://github.com/example/agent-skills.git --path skills/code-review --ref main
+agent-admin skills list --query review
+agent-admin skills show code-review
+agent-admin skills show code-review --content
+agent-admin skills validate ./my-skill
 ```
 
 | Polecenie | Szczegóły |
@@ -86,12 +86,12 @@ oznaczają no-op. Inne źródło albo zawartość pod istniejącą nazwą dają
 ## Wdrożenia
 
 ```bash
-skills-admin skills deploy code-review --agent codex --global --dry-run
-skills-admin skills deploy code-review --agent codex --global
-skills-admin skills deploy code-review --agent claude-code --project /work/app --mode symlink
-skills-admin skills status --agent codex --global
-skills-admin skills diff code-review --agent codex --global
-skills-admin skills undeploy code-review --agent codex --global --yes
+agent-admin skills deploy code-review --agent codex --global --dry-run
+agent-admin skills deploy code-review --agent codex --global
+agent-admin skills deploy code-review --agent claude-code --project /work/app --mode symlink
+agent-admin skills status --agent codex --global
+agent-admin skills diff code-review --agent codex --global
+agent-admin skills undeploy code-review --agent codex --global --yes
 ```
 
 `deploy`, `undeploy` i porównanie wdrożenia wymagają dokładnie jednego
@@ -123,11 +123,11 @@ Odczyt statusu nie przejmuje własności żadnych plików.
 ## Aktualizacje i różnice
 
 ```bash
-skills-admin skills check code-review
-skills-admin skills diff code-review --upstream
-skills-admin skills update code-review --dry-run
-skills-admin skills update code-review
-skills-admin skills deploy code-review --agent codex --global
+agent-admin skills check code-review
+agent-admin skills diff code-review --upstream
+agent-admin skills update code-review --dry-run
+agent-admin skills update code-review
+agent-admin skills deploy code-review --agent codex --global
 ```
 
 - `check NAME` sprawdza źródło i porównuje hash zawartości wybranego skilla.
@@ -170,7 +170,7 @@ Wymóg obejmuje błędy parsowania argumentów; `--help` pozostaje tekstem.
   "ok": false,
   "error": {
     "code": "TARGET_CONFLICT",
-    "message": "Target is not managed by skills-admin",
+    "message": "Target is not managed by agent-admin",
     "details": {"path": "/work/app/.claude/skills/code-review"}
   },
   "warnings": []

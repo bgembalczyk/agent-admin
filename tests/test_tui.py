@@ -18,10 +18,10 @@ import time
 import unittest
 from unittest.mock import patch
 
-from skills_admin import cli, library
-from skills_admin.errors import Error
-from skills_admin.storage import Store
-from skills_admin.tui import Browser, clean, launch
+from agent_admin import cli, library
+from agent_admin.errors import Error
+from agent_admin.storage import Store
+from agent_admin.tui import Browser, clean, launch
 
 
 class Screen:
@@ -127,8 +127,8 @@ class TUITest(unittest.TestCase):
         Browser(store).run(Screen(["\x1b"]))
         self.assertFalse(store.home.exists())
         with (
-            patch("skills_admin.agents.Path.home", return_value=self.base),
-            patch("skills_admin.agents.evidence", return_value=[]),
+            patch("agent_admin.agents.Path.home", return_value=self.base),
+            patch("agent_admin.agents.evidence", return_value=[]),
         ):
             Browser(store).run(Screen(["y", "n", "y", "y", "\n", "q"], store))
         self.assertTrue(store.path.exists())
@@ -148,7 +148,7 @@ class TUITest(unittest.TestCase):
         with (
             patch("sys.stdin.isatty", return_value=True),
             patch("sys.stdout.isatty", return_value=True),
-            patch("skills_admin.tui.launch", return_value=0) as launch,
+            patch("agent_admin.tui.launch", return_value=0) as launch,
         ):
             self.assertEqual(cli.main(["--home", str(self.store.home)]), 0)
             launch.assert_called_once()
@@ -201,7 +201,7 @@ class TUITest(unittest.TestCase):
         with (
             self.assertRaises(KeyboardInterrupt),
             store.locked(bootstrap=True),
-            patch("skills_admin.storage.checkpoint", side_effect=interrupt),
+            patch("agent_admin.storage.checkpoint", side_effect=interrupt),
         ):
             library.initialize(store)
         browser = Browser(store)
@@ -221,7 +221,7 @@ class TUITest(unittest.TestCase):
         with (
             patch("sys.stdin.isatty", return_value=True),
             patch("sys.stdout.isatty", return_value=True),
-            patch("skills_admin.tui.curses.wrapper", side_effect=KeyboardInterrupt),
+            patch("agent_admin.tui.curses.wrapper", side_effect=KeyboardInterrupt),
             patch.object(self.store, "pending", return_value=[Path("journal.json")]),
         ):
             with self.assertRaises(Error) as context:
@@ -230,9 +230,9 @@ class TUITest(unittest.TestCase):
 
     def test_agent_discovery_can_be_reviewed_and_cancelled(self):
         with (
-            patch("skills_admin.agents.Path.home", return_value=self.base),
+            patch("agent_admin.agents.Path.home", return_value=self.base),
             patch(
-                "skills_admin.library.evidence",
+                "agent_admin.library.evidence",
                 side_effect=lambda name: [{"kind": "configuration", "path": "test"}]
                 if name in ("antigravity", "opencode")
                 else [],
@@ -249,7 +249,7 @@ class TUITest(unittest.TestCase):
         original_modes = termios.tcgetattr(slave)
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 28, 120, 0, 0))
         process = subprocess.Popen(
-            [sys.executable, "-m", "skills_admin", "--home", str(self.store.home)],
+            [sys.executable, "-m", "agent_admin", "--home", str(self.store.home)],
             stdin=slave,
             stdout=slave,
             stderr=slave,
@@ -274,11 +274,11 @@ class TUITest(unittest.TestCase):
             self.fail(f"Missing terminal text {text!r}: {buffer!r}")
 
         try:
-            wait_for("SKILLS ADMIN")
+            wait_for("AGENT ADMIN")
             os.write(master, b"\n")
             wait_for("Read the diff.")
             os.write(master, b"q")
-            wait_for("SKILLS ADMIN")
+            wait_for("AGENT ADMIN")
             os.write(master, b"d")
             wait_for("Review changes")
             os.write(master, b"y")

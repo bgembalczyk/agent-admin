@@ -1,4 +1,4 @@
-# skills-admin
+# agent-admin
 
 CLI w Pythonie do zarządzania skillami agentów AI na macOS i Linux.
 Jedna biblioteka, lokalne źródła i Git, wdrożenia globalne i projektowe,
@@ -8,9 +8,9 @@ Wymagany Python 3.12+. Git jest potrzebny wyłącznie dla źródeł Git.
 ## Tryb interaktywny
 
 ```bash
-skills-admin
+agent-admin
 # albo jawnie:
-skills-admin tui
+agent-admin tui
 ```
 
 Bez podkomendy program otwiera TUI, jeśli stdin i stdout są terminalem.
@@ -29,7 +29,7 @@ Przy pierwszym uruchomieniu otwiera kreator:
 
 Spacja zmienia zaznaczenie, `y` przechodzi dalej, Esc anuluje cały kreator.
 Przed końcowym potwierdzeniem pliki i konfiguracja nie są zmieniane.
-Kreator można ponowić przez `skills-admin setup` lub `S` w TUI. Istniejąca
+Kreator można ponowić przez `agent-admin setup` lub `S` w TUI. Istniejąca
 biblioteka ze starszej wersji pokaże go przy pierwszym wejściu do nowego TUI.
 TUI używa standardowego `curses`, bez dodatkowych zależności.
 
@@ -47,14 +47,14 @@ wejścia/wyjścia nie uruchamiają TUI automatycznie; wymagają podkomendy.
 Opcje globalne podawaj przed `tui`, np.:
 
 ```bash
-skills-admin --home /tmp/test-skills --offline tui
+agent-admin --home /tmp/test-skills --offline tui
 ```
 
 ## Instalacja z repozytorium
 
 ```bash
 uv tool install .
-skills-admin --help
+agent-admin --help
 ```
 
 Alternatywnie: `pipx install .`. Pakiet nie został jeszcze opublikowany w PyPI.
@@ -63,19 +63,19 @@ Do pracy nad kodem:
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -e .
-.venv/bin/skills-admin --help
+.venv/bin/agent-admin --help
 ```
 
 ## Pierwsze użycie
 
 ```bash
-skills-admin init --agent codex
-skills-admin agents list
-skills-admin skills install ./my-skill
-skills-admin skills show my-skill --content
-skills-admin skills deploy my-skill --agent codex --global --dry-run
-skills-admin skills deploy my-skill --agent codex --global
-skills-admin skills status --agent codex --global
+agent-admin init --agent codex
+agent-admin agents list
+agent-admin skills install ./my-skill
+agent-admin skills show my-skill --content
+agent-admin skills deploy my-skill --agent codex --global --dry-run
+agent-admin skills deploy my-skill --agent codex --global
+agent-admin skills status --agent codex --global
 ```
 
 `./my-skill/SKILL.md` musi zawierać frontmatter YAML, np.:
@@ -94,12 +94,12 @@ Hardlinków katalogów nie używamy; aktualizacja biblioteki zastępuje cały
 katalog, a symlink nadal prowadzi do jego bieżącej wersji.
 
 ```bash
-skills-admin skills install https://github.com/example/agent-skills.git --path skills/code-review --ref main
-skills-admin skills deploy code-review --agent claude-code --project /work/app
-skills-admin skills check code-review
-skills-admin skills diff code-review --upstream
-skills-admin skills update code-review
-skills-admin --json skills status --agent claude-code --project /work/app
+agent-admin skills install https://github.com/example/agent-skills.git --path skills/code-review --ref main
+agent-admin skills deploy code-review --agent claude-code --project /work/app
+agent-admin skills check code-review
+agent-admin skills diff code-review --upstream
+agent-admin skills update code-review
+agent-admin --json skills status --agent claude-code --project /work/app
 ```
 
 URL Git w przykładzie jest przykładowy. Obsługiwane są HTTPS i `ssh://`,
@@ -121,16 +121,16 @@ Opcje globalne (`--home`, `--json`, `--offline`) podawaj przed podkomendą.
 
 Nowa biblioteka otrzymuje wyłącznie wybrane profile. `init` w terminalu
 uruchamia kreator; w skrypcie użyj powtarzalnego `--agent ID`, np.
-`skills-admin --json init --agent codex --agent opencode`.
+`agent-admin --json init --agent codex --agent opencode`.
 Bez tych opcji inicjalizacja nie rejestruje agentów.
 Opcja `init --auto-add-agents` jawnie włącza automatyczne dodawanie.
 Do istniejącej biblioteki można też dodać wykryte, niewykluczone narzędzia:
 
 ```bash
-skills-admin agents discover --dry-run
-skills-admin agents discover
-skills-admin agents list
-skills-admin skills deploy my-skill --agent opencode --global
+agent-admin agents discover --dry-run
+agent-admin agents discover
+agent-admin agents list
+agent-admin skills deploy my-skill --agent opencode --global
 ```
 
 Wykrywanie sprawdza programy w PATH, znane katalogi konfiguracji, aplikacje
@@ -153,8 +153,8 @@ o zgodności znajdują się w [architekturze](docs/03-architektura.md#ścieżki-
 
 ## Dane i ochrona plików
 
-Dane trafiają do `~/.skills-admin`; można użyć `SKILLS_ADMIN_HOME`
-albo `skills-admin --home /inna/sciezka ...`. Katalogi agentów powstają
+Dane trafiają do `~/.agent-admin`; można użyć `AGENT_ADMIN_HOME`
+albo `agent-admin --home /inna/sciezka ...`. Katalogi agentów powstają
 dopiero przy wdrożeniu. Obce katalogi nie są przejmowane ani nadpisywane.
 Ręczne zmiany blokują aktualizację lub wdrożenie do czasu jawnego zastąpienia
 z backupem. Wszystkie komendy mutujące mają `--dry-run`.
@@ -173,9 +173,9 @@ Automatyczne dodawanie działa przy kolejnym poleceniu lub odświeżeniu TUI,
 bez demona. Nigdy automatycznie nie przejmuje skilli nowo wykrytego agenta.
 
 ```bash
-skills-admin doctor
-skills-admin doctor --recover --dry-run
-skills-admin doctor --recover --yes
+agent-admin doctor
+agent-admin doctor --recover --dry-run
+agent-admin doctor --recover --yes
 ```
 
 Odzyskiwanie wycofuje przerwaną operację. Odmawia nadpisania zmienionej

@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from skills_admin.validation import fingerprint
+from agent_admin.validation import fingerprint
 
 
 def snapshot(root):
@@ -57,7 +57,7 @@ class CLITest(unittest.TestCase):
             [
                 sys.executable,
                 "-m",
-                "skills_admin",
+                "agent_admin",
                 "--json",
                 "--home",
                 str(self.home),
@@ -81,7 +81,7 @@ class CLITest(unittest.TestCase):
     def legacy_deploy(self):
         """Model an old installed copy; new deployments may only create links."""
         import shutil
-        from skills_admin.storage import Store
+        from agent_admin.storage import Store
 
         self.deploy()
         target = self.agent / "code-review"
@@ -365,7 +365,7 @@ class CLITest(unittest.TestCase):
             [
                 sys.executable,
                 "-m",
-                "skills_admin",
+                "agent_admin",
                 "--home",
                 str(empty),
                 "init",
@@ -435,15 +435,15 @@ class CLITest(unittest.TestCase):
 
     def test_limits_and_symlink_permission_failure(self):
         from unittest.mock import patch
-        from skills_admin import deployments
-        from skills_admin.errors import Error
-        from skills_admin.storage import Store
-        from skills_admin.validation import validate
+        from agent_admin import deployments
+        from agent_admin.errors import Error
+        from agent_admin.storage import Store
+        from agent_admin.validation import validate
 
         for limit in ({"MAX_BYTES": 10}, {"MAX_FILES": 1}, {"MAX_MARKDOWN": 10}):
             with (
                 self.subTest(limit=limit),
-                patch.multiple("skills_admin.validation", **limit),
+                patch.multiple("agent_admin.validation", **limit),
             ):
                 with self.assertRaises(Error):
                     validate(self.source)
@@ -487,7 +487,7 @@ class CLITest(unittest.TestCase):
         self.assertTrue(files[1]["binary"])
 
     def crash(self, phase, arguments=None):
-        script = "import os,sys; from skills_admin import cli,storage; storage.checkpoint=lambda p: os._exit(91) if p==sys.argv[1] else None; raise SystemExit(cli.main(sys.argv[2:]))"
+        script = "import os,sys; from agent_admin import cli,storage; storage.checkpoint=lambda p: os._exit(91) if p==sys.argv[1] else None; raise SystemExit(cli.main(sys.argv[2:]))"
         output = subprocess.run(
             [
                 sys.executable,
@@ -586,7 +586,7 @@ class CLITest(unittest.TestCase):
         self.assertTrue(list((self.home / "transactions").glob("*/journal.json")))
 
     def test_process_lock(self):
-        script = "import sys,time; from skills_admin.storage import Store; store=Store(sys.argv[1]); lock=store.locked(); lock.__enter__(); print('locked',flush=True); time.sleep(30)"
+        script = "import sys,time; from agent_admin.storage import Store; store=Store(sys.argv[1]); lock=store.locked(); lock.__enter__(); print('locked',flush=True); time.sleep(30)"
         process = subprocess.Popen(
             [sys.executable, "-c", script, str(self.home)],
             stdout=subprocess.PIPE,

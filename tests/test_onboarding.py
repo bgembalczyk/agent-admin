@@ -16,11 +16,11 @@ import time
 import unittest
 from unittest.mock import patch
 
-from skills_admin import agents, deployments, library, onboarding
-from skills_admin.errors import Error
-from skills_admin.storage import Store, atomic_json
-from skills_admin.tui import Browser
-from skills_admin.validation import signature
+from agent_admin import agents, deployments, library, onboarding
+from agent_admin.errors import Error
+from agent_admin.storage import Store, atomic_json
+from agent_admin.tui import Browser
+from agent_admin.validation import signature
 from test_tui import Screen
 
 
@@ -30,9 +30,9 @@ class OnboardingTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.base = Path(temporary.name).resolve()
         self.enterContext(
-            patch("skills_admin.agents.Path.home", return_value=self.base)
+            patch("agent_admin.agents.Path.home", return_value=self.base)
         )
-        self.enterContext(patch("skills_admin.agents.evidence", return_value=[]))
+        self.enterContext(patch("agent_admin.agents.evidence", return_value=[]))
         self.store = Store(self.base / "central")
         self.configs = {
             name: agents.agent_config(self.base / name / "skills", f".{name}/skills")
@@ -210,7 +210,7 @@ class OnboardingTest(unittest.TestCase):
     def test_auto_add_is_opt_in_and_respects_explicit_exclusions(self):
         config = {"codex": agents.defaults()["codex"]}
         with patch(
-            "skills_admin.agents.evidence",
+            "agent_admin.agents.evidence",
             side_effect=lambda name: [{"path": "test"}]
             if name in ("codex", "claude-code")
             else [],
@@ -220,7 +220,7 @@ class OnboardingTest(unittest.TestCase):
             self.store.state["settings"]["excluded_agents"], ["claude-code"]
         )
         with (
-            patch("skills_admin.library.evidence", return_value=[{"path": "test"}]),
+            patch("agent_admin.library.evidence", return_value=[{"path": "test"}]),
             self.store.locked(),
         ):
             library.auto_discover(self.store)
@@ -246,7 +246,7 @@ class OnboardingTest(unittest.TestCase):
             [" ", "y", "n", " ", "y", "n"],
         ]
         with patch(
-            "skills_admin.agents.evidence",
+            "agent_admin.agents.evidence",
             side_effect=lambda name: [{"path": "test"}] if name == "codex" else [],
         ):
             for keys in sequences:
@@ -259,7 +259,7 @@ class OnboardingTest(unittest.TestCase):
         self.configs = {"codex": agents.defaults()["codex"]}
         source = self.skill("codex")
         with patch(
-            "skills_admin.agents.evidence",
+            "agent_admin.agents.evidence",
             side_effect=lambda name: [{"path": "test"}] if name == "codex" else [],
         ):
             self.assertTrue(
@@ -307,7 +307,7 @@ class OnboardingTest(unittest.TestCase):
                         os._exit(93)
 
             try:
-                with patch("skills_admin.storage.checkpoint", side_effect=crash):
+                with patch("agent_admin.storage.checkpoint", side_effect=crash):
                     self.adopt(reviewed)
             except BaseException:
                 os._exit(94)
@@ -381,7 +381,7 @@ class OnboardingTest(unittest.TestCase):
         master, slave = pty.openpty()
         modes = termios.tcgetattr(slave)
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 28, 120, 0, 0))
-        script = "import sys; from skills_admin import agents,cli; original=agents.evidence; agents.evidence=lambda name: original(name) if name=='claude-code' else []; raise SystemExit(cli.main(sys.argv[1:]))"
+        script = "import sys; from agent_admin import agents,cli; original=agents.evidence; agents.evidence=lambda name: original(name) if name=='claude-code' else []; raise SystemExit(cli.main(sys.argv[1:]))"
         process = subprocess.Popen(
             [sys.executable, "-c", script, "--home", str(self.store.home), "setup"],
             stdin=slave,

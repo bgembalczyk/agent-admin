@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from skills_admin import agents, cli, deployments, library
-from skills_admin.storage import Store
+from agent_admin import agents, cli, deployments, library
+from agent_admin.storage import Store
 
 
 class AgentTest(unittest.TestCase):
@@ -19,9 +19,9 @@ class AgentTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.base = Path(temporary.name).resolve()
         self.enterContext(
-            patch("skills_admin.agents.Path.home", return_value=self.base)
+            patch("agent_admin.agents.Path.home", return_value=self.base)
         )
-        self.enterContext(patch("skills_admin.agents.shutil.which", return_value=None))
+        self.enterContext(patch("agent_admin.agents.shutil.which", return_value=None))
         self.store = Store(self.base / "library")
         with self.store.locked(bootstrap=True):
             library.initialize(self.store, selected=tuple(agents.PROFILES))
@@ -63,7 +63,7 @@ class AgentTest(unittest.TestCase):
     def test_detection_uses_commands_config_and_apps_without_executing(self):
         with (
             patch(
-                "skills_admin.agents.shutil.which",
+                "agent_admin.agents.shutil.which",
                 side_effect=lambda command: "/bin/" + command
                 if command in ("opencode", "agy")
                 else None,
@@ -114,7 +114,7 @@ class AgentTest(unittest.TestCase):
         detected = {"codex", "antigravity", "opencode", "goose"}
         with (
             patch(
-                "skills_admin.library.evidence",
+                "agent_admin.library.evidence",
                 side_effect=lambda name: [{"kind": "configuration", "path": "test"}]
                 if name in detected
                 else [],
@@ -193,7 +193,7 @@ class AgentTest(unittest.TestCase):
         output = StringIO()
         with (
             patch(
-                "skills_admin.library.evidence",
+                "agent_admin.library.evidence",
                 side_effect=lambda name: [{"path": "test"}]
                 if name == "opencode"
                 else [],

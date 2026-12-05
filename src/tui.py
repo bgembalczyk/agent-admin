@@ -108,7 +108,7 @@ class Browser:
         require(
             self.agent,
             "INVALID_ARGUMENT",
-            "Add an agent using 'skills-admin agents add' first",
+            "Add an agent using 'agent-admin agents add' first",
         )
         return [
             "--agent",
@@ -119,7 +119,7 @@ class Browser:
     def draw(self, screen):
         screen.erase()
         height, width = screen.getmaxyx()
-        write(screen, 0, 1, "SKILLS ADMIN", curses.A_BOLD)
+        write(screen, 0, 1, "AGENT ADMIN", curses.A_BOLD)
         write(
             screen,
             1,

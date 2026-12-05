@@ -80,7 +80,7 @@ class Store:
         if bootstrap:
             self.home.mkdir(parents=True, exist_ok=True, mode=0o700)
         require(
-            self.home.is_dir(), "NOT_INITIALIZED", "Run 'skills-admin init' first", 3
+            self.home.is_dir(), "NOT_INITIALIZED", "Run 'agent-admin init' first", 3
         )
         lock = self.home / "library.lock"
         fd = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
@@ -101,7 +101,7 @@ class Store:
 
     def load(self, optional=False):
         if not self.path.exists():
-            require(optional, "NOT_INITIALIZED", "Run 'skills-admin init' first", 3)
+            require(optional, "NOT_INITIALIZED", "Run 'agent-admin init' first", 3)
             return None
         state = read_json(self.path)
         require(
@@ -211,10 +211,10 @@ class Store:
                 {
                     "target": str(target),
                     "old": str(
-                        target.parent / f".skills-admin-{operation}-{index}-old"
+                        target.parent / f".agent-admin-{operation}-{index}-old"
                     ),
                     "stage": str(
-                        target.parent / f".skills-admin-{operation}-{index}-new"
+                        target.parent / f".agent-admin-{operation}-{index}-new"
                     ),
                     "old_signature": previous_signature,
                     "new_signature": next_signature,

@@ -84,7 +84,7 @@ def read_source(spec, offline=False, library=None, updating=False):
         "This skill is centrally managed; edit its library files directly",
         3,
     )
-    with tempfile.TemporaryDirectory(prefix="skills-admin-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="agent-admin-") as temporary:
         base = Path(temporary)
         resolved = dict(spec)
         mismatch_code = "NAME_CONFLICT" if updating else "INVALID_SKILL"

@@ -22,10 +22,10 @@ class Parser(argparse.ArgumentParser):
 
 def parser():
     root = Parser(
-        prog="skills-admin", description="Manage AI agent skills on macOS and Linux."
+        prog="agent-admin", description="Manage AI agent skills on macOS and Linux."
     )
     root.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    root.add_argument("--home", help="Data directory (or SKILLS_ADMIN_HOME)")
+    root.add_argument("--home", help="Data directory (or AGENT_ADMIN_HOME)")
     root.add_argument(
         "--json", action="store_true", help="Emit one JSON document, including errors"
     )
@@ -372,7 +372,7 @@ def main(argv=None):
             "Only macOS and Linux are supported",
         )
         store = Store(
-            args.home or os.environ.get("SKILLS_ADMIN_HOME", "~/.skills-admin")
+            args.home or os.environ.get("AGENT_ADMIN_HOME", "~/.agent-admin")
         )
         if args.group is None:
             require(

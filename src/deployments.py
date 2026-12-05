@@ -253,7 +253,7 @@ def deploy(
     require(
         item["state"] not in ("unmanaged", "conflict"),
         "TARGET_CONFLICT",
-        "Target is not managed by skills-admin or was replaced",
+        "Target is not managed by agent-admin or was replaced",
         4,
         path=str(target),
         managed_by=item["managed_by"],
